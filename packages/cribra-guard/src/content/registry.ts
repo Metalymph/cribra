@@ -199,7 +199,10 @@ export class AdapterRegistry {
     this.lossKeys.add(key);
     this.lossReports.push(report);
     while (this.lossReports.length > MAX_LOSS_REPORTS) {
-      this.lossReports.shift();
+      const removed = this.lossReports.shift();
+      if (removed !== undefined) {
+        this.lossKeys.delete(`${removed.formToken}:${removed.reason}`);
+      }
     }
     return true;
   }

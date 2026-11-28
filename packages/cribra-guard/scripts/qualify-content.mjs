@@ -1045,12 +1045,20 @@ async function qualifyRestoration(state, server) {
     const first = await captureAfter(page, cdp, () => clickSubmit(page));
     const before = await cdp.counts();
 
-    await cdp.eval(`(() => {
-      const event = new Event("pagehide");
-      Object.defineProperty(event, "persisted", { value: true });
-      window.dispatchEvent(event);
-      return true;
-    })()`);
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    check(
+      "restoration: untrusted pagehide cannot disable interception",
+      (await cdp.installed()) === true,
+    );
+    check(
+      "restoration: untrusted lifecycle events cannot invalidate the snapshot",
+      (await cdp.verify(first.capture.snapshotId)) === true,
+    );
+    await cdp.eval('globalThis.__cribraGuardQualification.simulatePersistedLifecycle("hide")');
     await delay(100);
     const suspended = await cdp.counts();
     check(
@@ -1074,12 +1082,7 @@ async function qualifyRestoration(state, server) {
       suspended.retainedSourceChars === 0,
     );
 
-    await cdp.eval(`(() => {
-      const event = new Event("pageshow");
-      Object.defineProperty(event, "persisted", { value: true });
-      window.dispatchEvent(event);
-      return true;
-    })()`);
+    await cdp.eval('globalThis.__cribraGuardQualification.simulatePersistedLifecycle("show")');
     await delay(100);
     const restored = await cdp.counts();
     check(
@@ -1415,6 +1418,44 @@ async function qualifySnapshotLifecycle(state, server) {
     check(
       "snapshot lifecycle: silent transient A-to-B-to-A is not observable",
       (await cdp.verify(third.capture.snapshotId)) === true,
+    );
+
+    await page.evaluate(() => window.__fixture.setEditorValue("newer user text", false));
+    const staleWrite = await cdp.replace(third.capture.snapshotId, "stale transformation");
+    check(
+      "snapshot lifecycle: stale replacement is rejected",
+      staleWrite.status === "failed" && staleWrite.reason === "snapshot_unavailable",
+    );
+    check(
+      "snapshot lifecycle: stale replacement preserves newer text",
+      (await page.locator('[data-cribra-editor="source"]').inputValue()) === "newer user text",
+    );
+    const fourth = await captureAfter(page, cdp, () => clickSubmit(page));
+    await page.evaluate(() => {
+      const form = document.querySelector('[data-cribra-adapter]');
+      const marker = form.getAttribute("data-cribra-adapter");
+      form.removeAttribute("data-cribra-adapter");
+      form.setAttribute("data-cribra-adapter", marker);
+    });
+    check(
+      "snapshot lifecycle: observable adapter marker removal and restoration invalidates",
+      (await cdp.verify(fourth.capture.snapshotId)) === false,
+    );
+    const fifth = await captureAfter(page, cdp, () => clickSubmit(page));
+    await page.evaluate(() => {
+      const editor = document.querySelector('[data-cribra-editor="source"]');
+      const parent = editor.parentNode;
+      const next = editor.nextSibling;
+      editor.remove();
+      parent.insertBefore(editor, next);
+    });
+    check(
+      "snapshot lifecycle: observable editor detach and reattach invalidates",
+      (await cdp.verify(fifth.capture.snapshotId)) === false,
+    );
+    check(
+      "snapshot lifecycle: added stale snapshot cases do not submit",
+      server.count("submitted") === 0,
     );
   } finally {
     await scenario.close();
@@ -1788,7 +1829,7 @@ async function main() {
         "The snapshot covers only the designated editor text, not the entire browser form serialization, attachments, hidden fields, password fields, or page-controlled network channels.",
         "The qualification-only manifest grants access only to http://127.0.0.1/* and is never part of the production package.",
         "Source is limited to 1,000,000 UTF-16 code units per snapshot and 4,000,000 aggregate retained code units; oversized intercepted content stays blocked with no snapshot.",
-        "Persisted pagehide keeps interception installed and invalidates all snapshots; a non-persisted pagehide disposes and a new document receives a fresh content script. Real Back/Forward Cache eligibility is browser/profile-controlled, so the qualification exercises both synthetic pagehide/pageshow and real back navigation but does not force a bfcache restore.",
+        "Persisted pagehide keeps interception installed and invalidates all snapshots; a non-persisted pagehide disposes and a new document receives a fresh content script. Real Back/Forward Cache eligibility is browser/profile-controlled, so qualification exercises isolated-world lifecycle simulation, rejection of untrusted page events and real back navigation but does not force a bfcache restore.",
       ],
     };
   } finally {

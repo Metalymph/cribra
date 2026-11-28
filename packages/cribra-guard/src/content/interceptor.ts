@@ -96,11 +96,11 @@ export class SubmissionInterceptor {
   };
 
   private readonly onPageHide = (event: Event): void => {
-    this.handlePageHide(event as PageTransitionEvent);
+    if (event.isTrusted) this.handlePageHide(event as PageTransitionEvent);
   };
 
   private readonly onPageShow = (event: Event): void => {
-    this.handlePageShow(event as PageTransitionEvent);
+    if (event.isTrusted) this.handlePageShow(event as PageTransitionEvent);
   };
 
   constructor(options: InterceptorOptions = {}) {
@@ -149,7 +149,10 @@ export class SubmissionInterceptor {
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["contenteditable", "readonly", "disabled", "type"],
+      attributeFilter: [
+        "contenteditable", "readonly", "disabled", "type",
+        "data-cribra-adapter", "data-cribra-editor",
+      ],
     });
     this.installed = true;
   }
@@ -275,38 +278,73 @@ export class SubmissionInterceptor {
 
   verifySnapshot(snapshotId: string): boolean {
     if (this.disposed) return false;
-    this.flushMutations();
-    const metadata = this.store.metadata(snapshotId);
-    if (metadata === undefined) return false;
-    if (metadata.documentToken !== this.documentToken) {
-      this.store.invalidate(snapshotId, "document_replaced");
+    try {
+      this.flushMutations();
+      const metadata = this.store.metadata(snapshotId);
+      if (metadata === undefined || metadata.status !== "valid") return false;
+      if (metadata.documentToken !== this.documentToken) {
+        this.store.invalidate(snapshotId, "document_replaced");
+        return false;
+      }
+      // Connection and text equality are necessary but not sufficient: the
+      // adapter must still qualify the very same form/editor pair.
+      const record = this.registry.protectedRecords().find(
+        ({ coverage }) => coverage.formToken === metadata.formToken,
+      );
+      if (
+        record === undefined ||
+        record.coverage.editor.form.ownerDocument !== this.targetDocument
+      ) {
+        this.store.invalidate(snapshotId, "adapter_invalidated");
+        return false;
+      }
+      const coverage = this.registry.detect(record.coverage.editor.form);
+      if (
+        coverage.status !== "supported" ||
+        coverage.identity.id !== metadata.identity.id ||
+        coverage.identity.version !== metadata.identity.version ||
+        coverage.formToken !== metadata.formToken ||
+        coverage.editor.token !== metadata.editorToken ||
+        coverage.editor.kind !== metadata.editorKind ||
+        coverage.editor.element.ownerDocument !== this.targetDocument
+      ) {
+        this.store.invalidate(snapshotId, "adapter_invalidated");
+        return false;
+      }
+      return this.store.verify(
+        snapshotId,
+        this.documentToken,
+        readEditor,
+        isEditorCurrent,
+      );
+    } catch {
+      this.store.invalidate(snapshotId, "adapter_invalidated");
       return false;
     }
-    return this.store.verify(
-      snapshotId,
-      this.documentToken,
-      readEditor,
-      isEditorCurrent,
-    );
   }
 
   sourceEquals(snapshotId: string, candidate: string): boolean {
-    if (this.disposed) return false;
-    this.flushMutations();
-    return this.store.sourceEquals(
-      snapshotId,
-      this.documentToken,
-      candidate,
-      readEditor,
-      isEditorCurrent,
-    );
+    if (!this.verifySnapshot(snapshotId)) return false;
+    try {
+      return this.store.sourceEquals(
+        snapshotId,
+        this.documentToken,
+        candidate,
+        readEditor,
+        isEditorCurrent,
+      );
+    } catch {
+      this.store.invalidate(snapshotId, "adapter_invalidated");
+      return false;
+    }
   }
 
   replaceSnapshot(snapshotId: string, text: string): ReplacementResult {
-    if (this.disposed) {
+    // Never overwrite edits made while a scan or transform was pending.
+    // Verification and replacement are synchronous, with no intervening await.
+    if (!this.verifySnapshot(snapshotId)) {
       return { status: "failed", reason: "snapshot_unavailable" };
     }
-    this.flushMutations();
     return this.store.replace(snapshotId, text, replaceEditor);
   }
 
@@ -385,8 +423,10 @@ export class SubmissionInterceptor {
     event: SubmitEvent,
     form: HTMLFormElement,
   ): void {
+    if (event.cancelable === true) this.cancel(event);
     const identity = this.registry.identityFor(form) ?? REGISTRY_IDENTITY;
     const formToken = objectToken(form, "form");
+    this.store.invalidateForm(formToken, "adapter_invalidated");
     if (event.cancelable !== true) {
       this.record({
         kind: "not_cancellable",
@@ -400,7 +440,6 @@ export class SubmissionInterceptor {
       this.recordLoss(identity, formToken, "not_cancellable");
       return;
     }
-    this.cancel(event);
     this.record({
       kind: "invalidated",
       identity,
@@ -570,6 +609,8 @@ export class SubmissionInterceptor {
     kind: "invalidated" | "degraded",
     cause: CoverageFailureReason | undefined,
   ): void {
+    if (event.cancelable === true) this.cancel(event);
+    this.store.invalidateForm(formToken, "adapter_invalidated");
     if (event.cancelable !== true) {
       const result: NotCancellableResult = {
         kind: "not_cancellable",
@@ -585,7 +626,6 @@ export class SubmissionInterceptor {
       return;
     }
 
-    this.cancel(event);
     if (kind === "degraded") {
       const result: DegradedCaptureResult = {
         kind: "degraded",
@@ -669,11 +709,27 @@ export class SubmissionInterceptor {
       }
 
       for (const mutation of records) {
-        if (mutation.type === "attributes" && mutation.target === editor) {
+        if (
+          mutation.type === "attributes" &&
+          (
+            mutation.target === editor ||
+            (mutation.target === form && mutation.attributeName === "data-cribra-adapter") ||
+            (mutation.attributeName === "data-cribra-editor" && form.contains(mutation.target))
+          )
+        ) {
           this.store.invalidateEditor(
             coverage.editor.token,
             "adapter_invalidated",
           );
+          continue;
+        }
+        // A detached-and-reattached form/editor can look connected again by
+        // observer delivery time. Inspect the actual removal records as well.
+        if (mutation.type === "childList" &&
+            Array.from(mutation.removedNodes).some(
+              (node) => node.contains(form) || node.contains(editor),
+            )) {
+          this.store.invalidateEditor(coverage.editor.token, "editor_detached");
           continue;
         }
         const target = mutation.target;

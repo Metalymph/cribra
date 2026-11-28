@@ -1019,6 +1019,25 @@ describe("adapter registry", () => {
     assert.equal(registry.losses().length, 1);
   });
 
+  test("coverage loss deduplication expires with bounded diagnostic history", () => {
+    const registry = new AdapterRegistry();
+    const report = {
+      kind: "coverage_lost" as const,
+      identity: IDENTITY,
+      formToken: "first",
+      reason: "form_replaced" as const,
+      at: 1,
+    };
+    assert.equal(registry.recordLoss(report), true);
+    for (let index = 0; index < 40; index += 1) {
+      registry.recordLoss({ ...report, formToken: `form-${index}` });
+    }
+    assert.equal(registry.losses().length, 32);
+    assert.equal(registry.recordLoss(report), true);
+    assert.equal(registry.recordLoss(report), false);
+    assert.equal(registry.losses().length, 32);
+  });
+
   test("an evicted but still-connected protected form is blocked, not re-authorized", () => {
     const document = new FakeDocument();
     const registry = new AdapterRegistry();
@@ -1248,6 +1267,47 @@ describe("submission interceptor", () => {
     assert.equal(interceptor.status(first.snapshotId), "invalidated");
   });
 
+  test("replacement refuses a silently changed source without overwriting it", () => {
+    const { interceptor, setup } = makeInterceptor({ value: "A" });
+    interceptor.handleSubmit(submitEvent(setup.form) as unknown as SubmitEvent);
+    const first = interceptor.history()[0];
+    assert.ok(first?.kind === "captured");
+    setup.editor.value = "B";
+    assert.deepEqual(interceptor.replaceSnapshot(first.snapshotId, "replacement"), {
+      status: "failed", reason: "snapshot_unavailable",
+    });
+    assert.equal(setup.editor.value, "B");
+    assert.equal(interceptor.status(first.snapshotId), "invalidated");
+    assert.equal(interceptor.counts().retainedSourceChars, 0);
+  });
+
+  test("verification requires current adapter coverage even with unchanged text", () => {
+    const { interceptor, setup } = makeInterceptor({ value: "A" });
+    interceptor.handleSubmit(submitEvent(setup.form) as unknown as SubmitEvent);
+    const first = interceptor.history()[0];
+    assert.ok(first?.kind === "captured");
+    setup.form.removeAttribute(NATIVE_FORM_MARKER);
+    assert.equal(interceptor.verifySnapshot(first.snapshotId), false);
+    setup.form.setAttribute(NATIVE_FORM_MARKER, NATIVE_FORM_VALUE);
+    assert.equal(interceptor.verifySnapshot(first.snapshotId), false);
+    assert.equal(interceptor.status(first.snapshotId), "invalidated");
+  });
+
+  test("verification cannot succeed when a known editor becomes unsupported", () => {
+    const { interceptor, setup } = makeInterceptor({
+      setup: setupNative({ editorTag: "input", value: "A" }),
+    });
+    interceptor.handleSubmit(submitEvent(setup.form) as unknown as SubmitEvent);
+    const first = interceptor.history()[0];
+    assert.ok(first?.kind === "captured");
+    setup.editor.type = "password";
+    assert.equal(interceptor.verifySnapshot(first.snapshotId), false);
+    assert.deepEqual(interceptor.replaceSnapshot(first.snapshotId, "replacement"), {
+      status: "failed", reason: "snapshot_unavailable",
+    });
+    assert.equal(setup.editor.value, "A");
+  });
+
   test("replacement succeeds and invalidates the previous snapshot", () => {
     const { interceptor, setup } = makeInterceptor({ value: "old" });
     interceptor.handleSubmit(submitEvent(setup.form) as unknown as SubmitEvent);
@@ -1408,6 +1468,26 @@ describe("submission interceptor", () => {
     interceptor.handlePageHide({ persisted: false } as PageTransitionEvent);
     assert.equal(interceptor.isInstalled(), false);
     interceptor.dispose();
+  });
+
+  test("untrusted lifecycle events cannot suspend or dispose interception", () => {
+    const { interceptor, setup } = makeInterceptor({ value: "A" });
+    interceptor.install();
+    interceptor.handleSubmit(submitEvent(setup.form) as unknown as SubmitEvent);
+    const first = interceptor.history()[0];
+    assert.ok(first?.kind === "captured");
+    for (const persisted of [true, false]) {
+      for (const listener of setup.document.defaultView.listeners.get("pagehide") ?? []) {
+        listener({ isTrusted: false, persisted } as PageTransitionEvent);
+      }
+    }
+    for (const listener of setup.document.defaultView.listeners.get("pageshow") ?? []) {
+      listener({ isTrusted: false, persisted: true } as PageTransitionEvent);
+    }
+    assert.equal(interceptor.isInstalled(), true);
+    assert.equal(interceptor.verifySnapshot(first.snapshotId), true);
+    assert.equal(interceptor.counts().suspensions, 0);
+    assert.equal(interceptor.counts().restorations, 0);
   });
 
   test("disposed interceptor stops capturing and clears pending state", () => {

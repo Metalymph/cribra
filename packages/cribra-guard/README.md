@@ -256,7 +256,9 @@ Explicitly unsupported or bypassing paths:
   invalidate associated snapshots before final verification.
 - Invalidation is sticky: A-to-B-to-A does not revive the A snapshot, and an
   invalidated identifier cannot be reused.
-- Editor and form replacement invalidate associated snapshots.
+- Editor and form replacement invalidate associated snapshots. Observable
+  marker changes and detach/reattach records also invalidate; final verification
+  rechecks current adapter coverage, not only source equality.
 - Pending captures have an explicit `release` path and are bounded; the store
   evicts oldest invalid/released records first.
 - Source is limited to 1,000,000 UTF-16 code units per snapshot, matching the
@@ -279,16 +281,19 @@ Explicitly unsupported or bypassing paths:
   `pageshow` keeps automatic interception active; a fresh capture is required.
 - Explicit `dispose` or non-persisted teardown leaves `installed()` false. The
   implementation does not claim protection while inactive.
-- The qualification exercises synthetic persisted `pagehide`/`pageshow` events
-  and real back navigation. Whether Chromium actually restores a particular page
-  from bfcache is browser/profile-controlled; if it does not restore, a fresh
-  content script is injected. Both paths are qualified as protected.
+- Only trusted browser lifecycle events can suspend or dispose the installed
+  interceptor. Qualification simulates persisted lifecycle transitions through
+  the isolated-world hook, rejects page-dispatched lifecycle events, and tests
+  real back navigation. Whether Chromium actually restores a particular page
+  from bfcache is browser/profile-controlled; the test does not force a restore.
 
 ### Controlled replacement
 
 - Native controls use the prototype `value` setter, then dispatch `input` and
   `change`.
 - Contenteditable uses `textContent` only.
+- Replacement first revalidates exact original source and current adapter coverage
+  synchronously, rejecting stale writes without overwriting newer editor text.
 - Success requires exact read-back equality. Detached, read-only, disabled,
   normalized, partial, or mismatched writes are failures.
 - Unicode, surrogate pairs, multiline textarea content, and empty text are

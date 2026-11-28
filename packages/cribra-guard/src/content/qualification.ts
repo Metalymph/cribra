@@ -35,6 +35,8 @@ export interface ContentQualificationHook {
   readonly pending: () => readonly string[];
   readonly counts: () => Record<string, number>;
   readonly maxSnapshots: number;
+  /** Test the persisted lifecycle without trusting page-dispatched events. */
+  readonly simulatePersistedLifecycle: (phase: "hide" | "show") => void;
   readonly dispose: () => void;
 }
 
@@ -57,6 +59,14 @@ export function installQualificationHook(
     pending: () => interceptor.pending(),
     counts: () => interceptor.counts(),
     maxSnapshots: MAX_SNAPSHOTS,
+    simulatePersistedLifecycle: (phase) => {
+      const event = new PageTransitionEvent(
+        phase === "hide" ? "pagehide" : "pageshow",
+        { persisted: true },
+      );
+      if (phase === "hide") interceptor.handlePageHide(event);
+      else interceptor.handlePageShow(event);
+    },
     dispose: () => interceptor.dispose(),
   };
   const globalObject = globalThis as unknown as {

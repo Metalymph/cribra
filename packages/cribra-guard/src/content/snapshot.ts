@@ -224,7 +224,8 @@ export class SnapshotStore {
    * Runs a controlled replacement and always invalidates the original snapshot.
    * A successful replacement must never preserve the previous authorization
    * identity. The future controller establishes a new snapshot identity and
-   * performs transformation revalidation.
+   * performs transformation revalidation. The interceptor must verify the exact
+   * original source and current adapter coverage immediately before this call.
    */
   replace(
     snapshotId: string,
