@@ -377,7 +377,9 @@ async function main() {
   await mkdir(targetOutDir, { recursive: true });
 
   await esbuild.build({
-    entryPoints: [resolve(packageRoot, "src/service-worker.ts")],
+    entryPoints: [resolve(packageRoot, contentQualification
+      ? "src/controller/qualification-worker.ts"
+      : "src/service-worker.ts")],
     outfile: resolve(targetOutDir, "service-worker.js"),
     bundle: true,
     format: "esm",

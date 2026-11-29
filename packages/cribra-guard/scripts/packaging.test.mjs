@@ -195,6 +195,16 @@ test("the content hook is absent from the production package", async () => {
   }
 });
 
+test("controller port is isolated to content qualification", async () => {
+  const marker = "cribra.controller.v1";
+  const releaseWorker = await readFile(resolve(productionDist, "service-worker.js"), "utf8");
+  const contentWorker = await readFile(resolve(contentDist, "service-worker.js"), "utf8");
+  const contentScript = await readFile(resolve(contentDist, "content-script.js"), "utf8");
+  assert.equal(releaseWorker.includes(marker), false);
+  assert.equal(contentWorker.includes(marker), true);
+  assert.equal(contentScript.includes(marker), true);
+});
+
 test("content snapshot source limit matches the scanner protocol limit", async () => {
   const protocol = await readFile(
     resolve(packageRoot, "src/protocol.ts"),

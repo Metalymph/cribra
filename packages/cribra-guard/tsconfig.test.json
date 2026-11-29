@@ -1,9 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node"],
+    "types": ["node", "chrome"],
     "noEmit": true
   },
-  "include": ["src/guard/**/*.ts", "src/content/**/*.ts"],
+  "include": ["src/guard/**/*.ts", "src/content/**/*.ts", "src/controller/controller.test.ts"],
   "exclude": []
 }

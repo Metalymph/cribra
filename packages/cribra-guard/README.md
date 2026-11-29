@@ -481,3 +481,39 @@ The report is written to `.build/content-qualification/report.json`.
   faulty adapter can therefore over-block a form, but it cannot fail open.
 - No approval UI, offscreen document, telemetry, backend, or publication is
   included.
+
+### WEBEXT.1B.3A — Controller transport qualification
+
+The content qualification build has a dedicated worker entry that imports the
+existing WASM host and registers `cribra.controller.v1` on `runtime.onConnect`.
+Production and WASM-only qualification keep the original worker entry and
+message policy. No new permissions, dependencies, scanner operations, storage
+or remote code are introduced.
+
+The worker checks browser-provided sender ID, URL, origin, tab, main-frame ID,
+active document lifecycle and document ID. Only the local `/fixture` route on
+127.0.0.1 with an explicit port is accepted. This is a fixture allowlist, not
+real-site authentication. Lifecycle metadata describes the connection time,
+not a continuous browser attestation. Adapter and snapshot IDs are claims of
+the isolated content script, not browser-authenticated facts.
+
+One begin per port and one active port per browser document are allowed, with
+at most 64 in-memory sessions. Both session and submission IDs are generated
+by the worker. Unknown fields (including source and approval claims) are
+rejected. Disconnect closes the session; worker restart discards all state.
+The client verifies the exact snapshot before sending and again before accepting
+a correlated binding; querying a stale binding closes it. Explicit close,
+transport failure and trusted pagehide release the snapshot. There is no
+automatic reconnect, scan, transform, consent or dispatch. A binding is never
+an authorization.
+
+The isolated-world qualification hook invokes the client explicitly. Automatic
+capture-to-scan orchestration, continuous invalidation notification, worker
+restart qualification with actual in-flight work, timeout policy and dispatch
+are deferred to WEBEXT.1B.3B and later. The worker does not maintain durable
+replay history; a new port cannot resume an old session. Existing snapshot
+limitations and the production packaging boundary remain unchanged.
+
+Run `npm run test:controller` for the pure protocol/session regression tests.
+`npm run qa` also exercises real Chromium port binding, independent tabs,
+stale snapshots, close, and same-tab reload, alongside all previous tests.
