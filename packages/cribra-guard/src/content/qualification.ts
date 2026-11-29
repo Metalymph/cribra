@@ -15,6 +15,9 @@ import type {
   ReplacementResult,
 } from "./contract.js";
 import type { SubmissionInterceptor } from "./interceptor.js";
+import { QualificationControllerClient } from "../controller/qualification-client.js";
+import type { BindingResult } from "../controller/qualification-client.js";
+import type { BoundResponse } from "../controller/protocol.js";
 import {
   MAX_SNAPSHOTS,
   type SnapshotMetadata,
@@ -35,6 +38,9 @@ export interface ContentQualificationHook {
   readonly pending: () => readonly string[];
   readonly counts: () => Record<string, number>;
   readonly maxSnapshots: number;
+  readonly bindTransaction: (snapshotId: string) => Promise<BindingResult>;
+  readonly currentTransaction: () => BoundResponse | undefined;
+  readonly closeTransaction: () => void;
   /** Test the persisted lifecycle without trusting page-dispatched events. */
   readonly simulatePersistedLifecycle: (phase: "hide" | "show") => void;
   readonly dispose: () => void;
@@ -43,6 +49,12 @@ export interface ContentQualificationHook {
 export function installQualificationHook(
   interceptor: SubmissionInterceptor,
 ): void {
+  const controller = new QualificationControllerClient(interceptor);
+  // Browser lifecycle events only. The page cannot close a session by spoofing pagehide.
+  const onPageHide = (event: PageTransitionEvent): void => {
+    if (event.isTrusted) controller.close();
+  };
+  if (typeof window !== "undefined") window.addEventListener("pagehide", onPageHide);
   const hook: ContentQualificationHook = {
     installed: () => interceptor.isInstalled(),
     captures: () => interceptor.history(),
@@ -59,15 +71,24 @@ export function installQualificationHook(
     pending: () => interceptor.pending(),
     counts: () => interceptor.counts(),
     maxSnapshots: MAX_SNAPSHOTS,
+    bindTransaction: (snapshotId) => controller.begin(snapshotId),
+    currentTransaction: () => controller.current(),
+    closeTransaction: () => controller.close(),
     simulatePersistedLifecycle: (phase) => {
       const event = new PageTransitionEvent(
         phase === "hide" ? "pagehide" : "pageshow",
         { persisted: true },
       );
-      if (phase === "hide") interceptor.handlePageHide(event);
-      else interceptor.handlePageShow(event);
+      if (phase === "hide") {
+        controller.close();
+        interceptor.handlePageHide(event);
+      } else interceptor.handlePageShow(event);
     },
-    dispose: () => interceptor.dispose(),
+    dispose: () => {
+      controller.close();
+      if (typeof window !== "undefined") window.removeEventListener("pagehide", onPageHide);
+      interceptor.dispose();
+    },
   };
   const globalObject = globalThis as unknown as {
     __cribraGuardQualification?: ContentQualificationHook;

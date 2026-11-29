@@ -16,11 +16,12 @@
     "test:packaging": "node --test scripts/packaging.test.mjs",
     "test:guard": "node scripts/test-guard.mjs",
     "test:content": "node scripts/test-content.mjs",
+    "test:controller": "node scripts/test-controller.mjs",
     "qualify": "node scripts/qualify.mjs",
     "qualify:headed": "node scripts/qualify.mjs --headed",
     "qualify:content": "node scripts/qualify-content.mjs",
     "qualify:content:headed": "node scripts/qualify-content.mjs --headed",
-    "qa": "npm run build:qualification && npm run build:content-qualification && npm run check && npm run test:lock && npm run test:packaging && npm run test:guard && npm run test:content && npm run qualify && npm run qualify:content"
+    "qa": "npm run build:qualification && npm run build:content-qualification && npm run check && npm run test:lock && npm run test:packaging && npm run test:guard && npm run test:content && npm run test:controller && npm run qualify && npm run qualify:content"
   },
   "devDependencies": {
     "@types/chrome": "0.3.7",

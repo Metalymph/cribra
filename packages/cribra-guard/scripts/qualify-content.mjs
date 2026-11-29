@@ -1740,6 +1740,74 @@ async function verifyPackagedBoundary(extensionId) {
   );
 }
 
+async function qualifyControllerIdentity(state, server) {
+  const left = await openScenario(state, server, "native-textarea");
+  let right;
+  try {
+    const first = await captureAfter(left.page, left.cdp, () => clickSubmit(left.page));
+    const bind = (cdp, id) => cdp.eval(`globalThis.__cribraGuardQualification.bindTransaction(${JSON.stringify(id)})`);
+    const current = (cdp) => cdp.eval("globalThis.__cribraGuardQualification.currentTransaction()");
+    const close = (cdp) => cdp.eval("globalThis.__cribraGuardQualification.closeTransaction()");
+    const a = await bind(left.cdp, first.capture.snapshotId);
+    must("controller: real content script binds through the worker port", a?.status === "bound", { reason: a?.reason });
+    check("controller: identity comes from browser sender metadata",
+      a.binding.identity.origin === server.origin && a.binding.identity.frameId === 0 &&
+      Number.isSafeInteger(a.binding.identity.tabId) && a.binding.identity.tabId >= 0 &&
+      typeof a.binding.documentId === "string" && a.binding.documentId.length > 0);
+    check("controller: binding correlates exact snapshot and adapter",
+      a.binding.identity.snapshotId === first.capture.snapshotId &&
+      a.binding.identity.adapter.id === first.capture.identity.id &&
+      a.binding.identity.adapter.version === first.capture.identity.version);
+    check("controller: second bind cannot replace a live session",
+      (await bind(left.cdp, first.capture.snapshotId))?.reason === "busy");
+    check("controller: qualification bridge is not exposed to page world",
+      await left.page.evaluate(() => typeof globalThis.__cribraGuardQualification) === "undefined");
+    const duplicate = await left.cdp.eval(`new Promise((resolve) => {
+      const port = chrome.runtime.connect({ name: "cribra.controller.v1" });
+      const timer = setTimeout(() => { port.disconnect(); resolve(false); }, 3000);
+      port.onDisconnect.addListener(() => { void chrome.runtime.lastError; clearTimeout(timer); resolve(true); });
+    })`);
+    check("controller: second port for the same document is rejected", duplicate === true);
+    check("controller: rejected second port leaves original session intact",
+      (await current(left.cdp))?.identity.sessionId === a.binding.identity.sessionId);
+    right = await openScenario(state, server, "native-textarea");
+    const second = await captureAfter(right.page, right.cdp, () => clickSubmit(right.page));
+    const b = await bind(right.cdp, second.capture.snapshotId);
+    must("controller: independent tab binds", b?.status === "bound", { reason: b?.reason });
+    check("controller: independent tabs have distinct browser and transaction identities",
+      a.binding.identity.tabId !== b.binding.identity.tabId && a.binding.documentId !== b.binding.documentId &&
+      a.binding.identity.sessionId !== b.binding.identity.sessionId &&
+      a.binding.identity.submissionId !== b.binding.identity.submissionId);
+    await left.page.evaluate(() => window.__fixture.setEditorValue("newer text", false));
+    check("controller: stale snapshot no longer has a current binding", (await current(left.cdp)) === undefined);
+    check("controller: old snapshot cannot reconnect", (await bind(left.cdp, first.capture.snapshotId))?.reason === "snapshot_unavailable");
+    check("controller: stale binding does not affect another document", (await current(right.cdp))?.identity.sessionId === b.binding.identity.sessionId);
+    await close(right.cdp);
+    check("controller: explicit close clears binding and releases snapshot",
+      (await current(right.cdp)) === undefined && (await right.cdp.status(second.capture.snapshotId)) === "released");
+    // Wait for the worker to observe the disconnect before testing a new connection.
+    await delay(150);
+    const third = await captureAfter(right.page, right.cdp, () => clickSubmit(right.page));
+    const c = await bind(right.cdp, third.capture.snapshotId);
+    must("controller: fresh capture establishes a new session", c?.status === "bound", { reason: c?.reason });
+    check("controller: fresh session does not revive the previous identity",
+      c.binding.identity.sessionId !== b.binding.identity.sessionId && c.binding.identity.submissionId !== b.binding.identity.submissionId);
+    await right.page.reload({ waitUntil: "domcontentloaded" });
+    await right.cdp.waitForHook();
+    check("controller: reload has no old binding", (await current(right.cdp)) === undefined);
+    const fourth = await captureAfter(right.page, right.cdp, () => clickSubmit(right.page));
+    const d = await bind(right.cdp, fourth.capture.snapshotId);
+    must("controller: new document establishes a new binding", d?.status === "bound", { reason: d?.reason });
+    check("controller: same-tab reload changes document identity", d.binding.documentId !== c.binding.documentId && d.binding.identity.tabId === c.binding.identity.tabId);
+    check("controller: no authorized dispatch or fixture handler execution",
+      server.count("submitted") === 0 && (await readFixture(right.page)).submitHandlerCalls === 0 && (await readFixture(left.page)).submitHandlerCalls === 0);
+    await close(right.cdp);
+  } finally {
+    if (right !== undefined) await right.close();
+    await left.close();
+  }
+}
+
 async function main() {
   if (!existsSync(contentDistDir)) {
     throw new Error(
@@ -1780,6 +1848,7 @@ async function main() {
       qualifyMultipleTabs,
       qualifyBoundedStore,
       qualifyPrivacy,
+      qualifyControllerIdentity,
     ];
 
     for (const scenario of scenarios) {
