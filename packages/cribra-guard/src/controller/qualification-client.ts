@@ -1,33 +1,53 @@
-/** Metadata-only client for the isolated-world qualification hook. */
+/** Qualification-only content client. Raw source is sent once, never retained here. */
 import type { SubmissionInterceptor } from "../content/interceptor.js";
 import { CONTROLLER_PORT, parseBound } from "./protocol.js";
 import type { BeginRequest, BoundResponse } from "./protocol.js";
+import { correlation, parseInitialResult, validSource } from "./scan-protocol.js";
+import type { InitialScanResponse, ScanIdentity } from "./scan-protocol.js";
 
 export type BindingResult =
   | { readonly status: "bound"; readonly binding: BoundResponse }
   | { readonly status: "blocked"; readonly reason: "busy" | "snapshot_unavailable" | "transport_failure" | "timeout" | "invalid_response" };
+type LocalReason = Extract<BindingResult, { status: "blocked" }>["reason"] | "invalid_source";
+export type ScanView = InitialScanResponse | { readonly phase: "scanning"; readonly snapshotId: string } | { readonly phase: "blocked"; readonly snapshotId: string; readonly reason: LocalReason };
 
 export class QualificationControllerClient {
   private port: chrome.runtime.Port | undefined;
   private snapshotId: string | undefined;
   private binding: BoundResponse | undefined;
   private cancelPending: (() => void) | undefined;
+  private scanIds: ScanIdentity | undefined;
+  private scanView: ScanView | undefined;
+  private deadline: ReturnType<typeof setTimeout> | undefined;
+  private monitor: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly interceptor: SubmissionInterceptor) {}
 
-  /** Does not scan, authorize, write or submit. A closed binding cannot resume. */
-  begin(snapshotId: string): Promise<BindingResult> {
-    if (this.port !== undefined) return Promise.resolve({ status: "blocked", reason: "busy" });
-    if (!this.interceptor.verifySnapshot(snapshotId)) return Promise.resolve({ status: "blocked", reason: "snapshot_unavailable" });
-    const capture = this.interceptor.history().find((entry) => entry.kind === "captured" && entry.snapshotId === snapshotId);
-    if (capture?.kind !== "captured") return Promise.resolve({ status: "blocked", reason: "snapshot_unavailable" });
-    const request: BeginRequest = {
-      type: "begin", version: 1, requestId: crypto.randomUUID(), snapshotId,
-      adapter: { ...capture.identity },
+  /** Explicit metadata-only binding remains available to the earlier tests. */
+  begin(snapshotId: string): Promise<BindingResult> { return this.open(snapshotId, false); }
+
+  /** Called synchronously after cancellation of a fresh captured submit. */
+  start(snapshotId: string): void {
+    this.close();
+    this.scanView = { phase: "scanning", snapshotId };
+    void this.open(snapshotId, true).catch(() => {
+      if (this.scanView?.snapshotId === snapshotId) this.abort(snapshotId, "transport_failure");
+    });
+  }
+
+  private open(snapshotId: string, auto: boolean): Promise<BindingResult> {
+    const rejected = (reason: Extract<BindingResult, { status: "blocked" }>["reason"]): Promise<BindingResult> => {
+      if (auto) this.abort(snapshotId, reason);
+      return Promise.resolve({ status: "blocked", reason });
     };
+    if (this.port !== undefined) return rejected("busy");
+    if (!this.interceptor.verifySnapshot(snapshotId)) return rejected("snapshot_unavailable");
+    const capture = this.interceptor.history().find((entry) => entry.kind === "captured" && entry.snapshotId === snapshotId);
+    if (capture?.kind !== "captured") return rejected("snapshot_unavailable");
+    const request: BeginRequest = { type: "begin", version: 1, requestId: crypto.randomUUID(), snapshotId, adapter: { ...capture.identity } };
     let port: chrome.runtime.Port;
     try { port = chrome.runtime.connect({ name: CONTROLLER_PORT }); }
-    catch { this.interceptor.releaseSnapshot(snapshotId); return Promise.resolve({ status: "blocked", reason: "transport_failure" }); }
+    catch { this.interceptor.releaseSnapshot(snapshotId); return rejected("transport_failure"); }
     this.port = port;
     this.snapshotId = snapshotId;
     return new Promise((resolve) => {
@@ -41,36 +61,69 @@ export class QualificationControllerClient {
       };
       const fail = (reason: Extract<BindingResult, { status: "blocked" }>["reason"]): void => {
         settle({ status: "blocked", reason });
-        this.close();
+        if (auto) this.abort(snapshotId, reason); else this.close();
       };
       const timer = setTimeout(() => fail("timeout"), 5000);
       this.cancelPending = () => settle({ status: "blocked", reason: "transport_failure" });
+      if (auto) this.monitor = setInterval(() => {
+        if (this.port === port && !this.interceptor.verifySnapshot(snapshotId)) fail("snapshot_unavailable");
+      }, 200);
       port.onDisconnect.addListener(() => {
-        // Reading lastError suppresses Chrome's unchecked diagnostic; do not log it.
         void chrome.runtime.lastError;
-        if (this.port !== port) return;
-        fail("transport_failure");
+        if (this.port === port) fail("transport_failure");
       });
       port.onMessage.addListener((message: unknown) => {
         if (this.port !== port) return;
-        if (!pending) { this.close(); return; }
+        if (!pending) {
+          if (!auto || this.scanIds === undefined || this.scanView?.phase !== "scanning") { fail("invalid_response"); return; }
+          const result = parseInitialResult(message, this.scanIds);
+          if (result === undefined) { fail("invalid_response"); return; }
+          if (!this.interceptor.verifySnapshot(snapshotId)) { fail("snapshot_unavailable"); return; }
+          if (this.deadline !== undefined) clearTimeout(this.deadline);
+          this.deadline = undefined;
+          this.scanIds = undefined;
+          if (result.phase === "blocked") { this.close(); this.scanView = result; return; }
+          this.scanView = result;
+          return;
+        }
         const bound = parseBound(message, request, location.origin);
         if (bound === undefined) { fail("invalid_response"); return; }
         if (!this.interceptor.verifySnapshot(snapshotId)) { fail("snapshot_unavailable"); return; }
         this.binding = bound;
         settle({ status: "bound", binding: bound });
+        if (!auto) return;
+        const source = this.interceptor.verifiedSource(snapshotId);
+        if (source === undefined) { fail("snapshot_unavailable"); return; }
+        if (!validSource(source)) { this.abort(snapshotId, "invalid_source"); return; }
+        const ids = correlation(bound, crypto.randomUUID());
+        this.scanIds = ids;
+        this.deadline = setTimeout(() => fail("timeout"), 11_000);
+        try { port.postMessage({ type: "scan_initial", version: 1, ...ids, source }); }
+        catch { fail("transport_failure"); }
       });
       try { port.postMessage(request); } catch { fail("transport_failure"); }
     });
   }
 
-  /** Recheck local coverage before exposing a still-current binding. */
   current(): BoundResponse | undefined {
-    if (this.snapshotId === undefined || !this.interceptor.verifySnapshot(this.snapshotId)) {
-      this.close();
+    if (this.snapshotId === undefined) return undefined;
+    if (!this.interceptor.verifySnapshot(this.snapshotId)) {
+      if (this.scanView !== undefined) this.abort(this.snapshotId, "snapshot_unavailable");
+      else this.close();
       return undefined;
     }
     return this.binding;
+  }
+
+  currentScan(): ScanView | undefined {
+    if (this.port !== undefined) this.current();
+    return this.scanView;
+  }
+
+  private abort(snapshotId: string, reason: LocalReason): void {
+    this.close();
+    this.interceptor.releaseSnapshot(snapshotId);
+    this.scanView = { phase: "blocked", snapshotId, reason };
   }
 
   close(): void {
@@ -81,6 +134,12 @@ export class QualificationControllerClient {
     this.snapshotId = undefined;
     this.binding = undefined;
     this.cancelPending = undefined;
+    this.scanIds = undefined;
+    this.scanView = undefined;
+    if (this.deadline !== undefined) clearTimeout(this.deadline);
+    if (this.monitor !== undefined) clearInterval(this.monitor);
+    this.deadline = undefined;
+    this.monitor = undefined;
     cancel?.();
     if (snapshot !== undefined) this.interceptor.releaseSnapshot(snapshot);
     try { port?.disconnect(); } catch { /* Already disconnected. */ }

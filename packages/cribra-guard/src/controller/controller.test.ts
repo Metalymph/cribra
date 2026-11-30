@@ -138,3 +138,89 @@ test("worker restart cannot reuse old sessions", () => {
   assert.notEqual(a.identity.sessionId, b.identity.sessionId);
   assert.notEqual(a.identity.submissionId, b.identity.submissionId);
 });
+
+
+// Initial-scan transport and pure orchestration regressions.
+import { correlation, parseInitialScan, parseInitialResult, validSource, MAX_CONTROLLER_SOURCE_LENGTH } from "./scan-protocol.js";
+import { runInitialScan } from "./initial-scan.js";
+import type { BoundResponse } from "./protocol.js";
+import type { InitialScanRequest } from "./scan-protocol.js";
+
+function scanFixture(): { bound: BoundResponse; request: InitialScanRequest } {
+  const session = new SessionRegistry().open(context());
+  assert.ok(session);
+  const bound = session.begin(REQUEST);
+  assert.ok(bound.type === "bound");
+  return { bound, request: { type: "scan_initial", version: 1, ...correlation(bound, "scan-request"), source: "secret fixture" } };
+}
+function summary(snapshotId: string, findings = 0, candidates = 0, coverage: "complete" | "unsupported" = "complete") {
+  return { snapshotId, coverage, findingCount: findings, candidateCount: candidates, findingsBySeverity: { info: 0, low: 0, medium: 0, high: findings, critical: 0 } };
+}
+
+test("initial scan accepts well-formed bounded Unicode only", () => {
+  for (const source of ["", "A😀日本語", "a".repeat(MAX_CONTROLLER_SOURCE_LENGTH)]) assert.equal(validSource(source), true);
+  for (const source of [null, 42, "\ud800", "\udc00", "\ud800x", "x\udfff", "a".repeat(MAX_CONTROLLER_SOURCE_LENGTH + 1)]) assert.equal(validSource(source), false);
+});
+test("initial scan strictly correlates request to authenticated binding", () => {
+  const { bound, request } = scanFixture();
+  assert.deepEqual(parseInitialScan(request, bound), request);
+  for (const bad of [{ ...request, requestId: bound.requestId }, { ...request, sessionId: "other" }, { ...request, submissionId: "other" }, { ...request, snapshotId: "other" }, { ...request, source: "\ud800" }, { ...request, approved: true }, { ...request, origin: ORIGIN }]) assert.equal(parseInitialScan(bad, bound), undefined);
+});
+for (const [name, findings, candidates, coverage, phase] of [
+  ["clean", 0, 0, "complete", "authorized"],
+  ["finding", 1, 0, "complete", "awaiting_review"],
+  ["candidate", 0, 1, "complete", "awaiting_review"],
+  ["mixed", 1, 1, "complete", "awaiting_review"],
+  ["unsupported", 0, 0, "unsupported", "awaiting_review"],
+] as const) {
+  test(`initial scan policy: ${name}`, async () => {
+    const { bound, request } = scanFixture();
+    let calls = 0;
+    const result = await runInitialScan(bound, request, async (source, snapshot) => {
+      calls++;
+      assert.equal(source, request.source);
+      return summary(snapshot, findings, candidates, coverage);
+    }, () => true);
+    assert.equal(calls, 1);
+    assert.equal(result?.phase, phase);
+    assert.deepEqual(parseInitialResult(result, correlation(bound, request.requestId)), result);
+    assert.equal(JSON.stringify(result).includes(request.source), false);
+  });
+}
+test("initial scan error is fixed and source-free", async () => {
+  const { bound, request } = scanFixture();
+  const result = await runInitialScan(bound, request, async () => { throw new Error(request.source); }, () => true);
+  assert.ok(result?.phase === "blocked");
+  assert.equal(result.reason, "scan_failed");
+  assert.equal(JSON.stringify(result).includes(request.source), false);
+});
+test("malformed or unrelated scanner summary blocks", async () => {
+  const { bound, request } = scanFixture();
+  for (const value of [null, summary("other"), { ...summary(request.snapshotId), findingCount: 1 }]) {
+    const result = await runInitialScan(bound, request, async () => value, () => true);
+    assert.ok(result?.phase === "blocked");
+    assert.equal(result.reason, "malformed_scan_response");
+  }
+});
+test("disconnect during in-flight scan suppresses the late result", async () => {
+  const { bound, request } = scanFixture();
+  let live = true;
+  let complete!: (value: unknown) => void;
+  const pending = runInitialScan(bound, request, () => new Promise((resolve) => { complete = resolve; }), () => live);
+  live = false;
+  complete(summary(request.snapshotId));
+  assert.equal(await pending, undefined);
+});
+test("closed session never starts a scanner operation", async () => {
+  const { bound, request } = scanFixture();
+  let calls = 0;
+  assert.equal(await runInitialScan(bound, request, async () => { calls++; return null; }, () => false), undefined);
+  assert.equal(calls, 0);
+});
+test("client rejects stale, inconsistent or extra result fields", async () => {
+  const { bound, request } = scanFixture();
+  const ids = correlation(bound, request.requestId);
+  const result = await runInitialScan(bound, request, async () => summary(request.snapshotId), () => true);
+  assert.ok(result !== undefined);
+  for (const bad of [{ ...result, snapshotId: "old" }, { ...result, requestId: "old" }, { ...result, sessionId: "old" }, { ...result, source: request.source }, { ...result, phase: "awaiting_review" }, { ...result, summary: summary(request.snapshotId, 1) }]) assert.equal(parseInitialResult(bad, ids), undefined);
+});

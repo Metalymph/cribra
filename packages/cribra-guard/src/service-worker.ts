@@ -33,6 +33,8 @@ import type {
   TransformResponse,
 } from "./protocol.js";
 
+import { summarizeScan } from "./guard/types.js";
+
 const WORKER_STARTED_AT = performance.now();
 const ARTIFACT_URL = "wasm/cribra_bg.wasm";
 
@@ -203,6 +205,17 @@ function handleTransform(
     transform: projectTransformResult(request.source, result),
     timing: { durationMs: performance.now() - startedAt },
   };
+}
+
+/** Internal initial scan for the authenticated qualification worker; not a runtime message. */
+export async function scanControllerSource(source: string, snapshotId: string, current: () => boolean): Promise<import("./guard/types.js").ScanSummary> {
+  await initialize();
+  if (!current()) throw new CribraError("not_initialized");
+  const result = requireScanner().scan(source, { includeExplanations: false });
+  if (result.sourceBytes !== new TextEncoder().encode(source).length || result.findingCount !== result.findings.length || result.candidateCount !== result.candidates.length) {
+    throw new Error("invalid_scan_result");
+  }
+  return summarizeScan(snapshotId, "complete", result);
 }
 
 async function handle(message: unknown): Promise<GuardResponse> {

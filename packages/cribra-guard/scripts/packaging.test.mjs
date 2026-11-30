@@ -219,6 +219,10 @@ test("content snapshot source limit matches the scanner protocol limit", async (
     /MAX_SNAPSHOT_SOURCE_LENGTH\s*=\s*([\d_]+)/.exec(snapshot);
   assert.ok(protocolMatch !== null);
   assert.ok(snapshotMatch !== null);
+  const controller = await readFile(resolve(packageRoot, "src/controller/scan-protocol.ts"), "utf8");
+  const controllerMatch = /MAX_CONTROLLER_SOURCE_LENGTH\s*=\s*([\d_]+)/.exec(controller);
+  assert.ok(controllerMatch !== null);
+  assert.equal(controllerMatch[1].replace(/_/g, ""), protocolMatch[1].replace(/_/g, ""));
   assert.equal(
     snapshotMatch[1].replace(/_/g, ""),
     protocolMatch[1].replace(/_/g, ""),
