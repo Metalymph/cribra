@@ -16,7 +16,7 @@ import type {
 } from "./contract.js";
 import type { SubmissionInterceptor } from "./interceptor.js";
 import { QualificationControllerClient } from "../controller/qualification-client.js";
-import type { BindingResult } from "../controller/qualification-client.js";
+import type { BindingResult, ScanView } from "../controller/qualification-client.js";
 import type { BoundResponse } from "../controller/protocol.js";
 import {
   MAX_SNAPSHOTS,
@@ -41,6 +41,8 @@ export interface ContentQualificationHook {
   readonly bindTransaction: (snapshotId: string) => Promise<BindingResult>;
   readonly currentTransaction: () => BoundResponse | undefined;
   readonly closeTransaction: () => void;
+  readonly enableAutoScan: () => void;
+  readonly scanStatus: () => ScanView | undefined;
   /** Test the persisted lifecycle without trusting page-dispatched events. */
   readonly simulatePersistedLifecycle: (phase: "hide" | "show") => void;
   readonly dispose: () => void;
@@ -48,8 +50,9 @@ export interface ContentQualificationHook {
 
 export function installQualificationHook(
   interceptor: SubmissionInterceptor,
-): void {
+): (capture: CaptureResult) => void {
   const controller = new QualificationControllerClient(interceptor);
+  let automatic = false;
   // Browser lifecycle events only. The page cannot close a session by spoofing pagehide.
   const onPageHide = (event: PageTransitionEvent): void => {
     if (event.isTrusted) controller.close();
@@ -74,6 +77,8 @@ export function installQualificationHook(
     bindTransaction: (snapshotId) => controller.begin(snapshotId),
     currentTransaction: () => controller.current(),
     closeTransaction: () => controller.close(),
+    enableAutoScan: () => { controller.close(); automatic = true; },
+    scanStatus: () => controller.currentScan(),
     simulatePersistedLifecycle: (phase) => {
       const event = new PageTransitionEvent(
         phase === "hide" ? "pagehide" : "pageshow",
@@ -94,4 +99,7 @@ export function installQualificationHook(
     __cribraGuardQualification?: ContentQualificationHook;
   };
   globalObject.__cribraGuardQualification = hook;
+  return (capture) => {
+    if (automatic && capture.kind === "captured") controller.start(capture.snapshotId);
+  };
 }

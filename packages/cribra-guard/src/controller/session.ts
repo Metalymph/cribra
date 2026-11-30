@@ -33,6 +33,7 @@ export const MAX_SESSIONS = 64;
 export interface SessionHandle {
   /** Accept one begin per connection; all later messages terminate the session. */
   begin(message: unknown): ControllerResponse;
+  isActive(): boolean;
   close(): void;
 }
 function rejected(code: RejectCode): ControllerResponse {
@@ -53,6 +54,7 @@ export class SessionRegistry {
     let active = true;
     let bound = false;
     const handle: SessionHandle = {
+      isActive: () => active,
       begin: (message) => {
         if (!active) return rejected("session_closed");
         if (bound) { handle.close(); return rejected("already_bound"); }

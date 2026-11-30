@@ -157,6 +157,12 @@ export class SnapshotStore {
     return toMetadata(record);
   }
 
+  /** Internal controller access only; caller must first verify live coverage and exact text. */
+  sourceForVerifiedSnapshot(snapshotId: string): string | undefined {
+    const record = this.records.get(snapshotId);
+    return record?.status === "valid" ? record.source : undefined;
+  }
+
   metadata(snapshotId: string): SnapshotMetadata | undefined {
     const record = this.records.get(snapshotId);
     return record === undefined ? undefined : toMetadata(record);

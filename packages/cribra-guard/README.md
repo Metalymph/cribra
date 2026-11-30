@@ -517,3 +517,36 @@ limitations and the production packaging boundary remain unchanged.
 Run `npm run test:controller` for the pure protocol/session regression tests.
 `npm run qa` also exercises real Chromium port binding, independent tabs,
 stale snapshots, close, and same-tab reload, alongside all previous tests.
+
+### WEBEXT.1B.3B — Initial scan orchestration (qualification only)
+
+The isolated-world qualification hook can enable automatic capture-to-scan
+processing. Existing manual capture/binding tests keep their original behavior.
+A captured submit is already cancelled when the callback runs. The client
+revalidates the snapshot after binding, transfers exactly the verified source
+once on the authenticated port, and never includes source in its result view.
+The worker accepts one initial scan per binding, uses the existing pinned Flow
+scanner, and runs the pure Guard initial scan transition. A clean complete scan
+produces an internal `authorized` phase, findings or candidates require review,
+and failures block. No phase grants the browser permission to dispatch in this
+milestone. The initial machine result is projected to metadata only; durable
+review state and consent/transform orchestration are deferred.
+
+The controller rejects oversized or ill-formed UTF-16 input before WASM,
+correlates replies to the request, session, submission and snapshot, and checks
+live coverage and exact source again before accepting or reading a result.
+While the automatic session is open a bounded 200 ms monitor invalidates stale
+snapshots; timeout, trusted pagehide, close and disconnect clear the client
+binding. At most four initial scans may be pending in the worker. Closing a
+session suppresses late results; a synchronous WASM operation cannot be
+preempted by a timer. Source is transient in JS/WASM and transport, not storage
+or diagnostics; no memory-zeroization claim is made. No auto-reconnect or
+retry is performed. Silent unobservable A-to-B-to-A changes remain a limitation.
+
+The hook is qualification-only, not a consent interface. The production
+manifest, artifact lock, scanner request policy, dependencies and host
+permissions remain unchanged. No user text is sent to a remote endpoint by
+this controller. The local page's unrelated network paths remain outside
+interception. Subsequent phases must retain authoritative machine state,
+qualify worker interruption during real in-flight operations, and perform final
+synchronous DOM verification before any future dispatch.

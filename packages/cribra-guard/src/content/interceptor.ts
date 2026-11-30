@@ -323,6 +323,12 @@ export class SubmissionInterceptor {
     }
   }
 
+  /** Synchronous exact-source transfer to the isolated-world controller, never the hook. */
+  verifiedSource(snapshotId: string): string | undefined {
+    if (!this.verifySnapshot(snapshotId)) return undefined;
+    return this.store.sourceForVerifiedSnapshot(snapshotId);
+  }
+
   sourceEquals(snapshotId: string, candidate: string): boolean {
     if (!this.verifySnapshot(snapshotId)) return false;
     try {

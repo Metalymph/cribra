@@ -10,6 +10,7 @@
  */
 
 import { AdapterRegistry } from "./registry.js";
+import type { CaptureResult } from "./contract.js";
 import { SnapshotStore } from "./snapshot.js";
 import { SubmissionInterceptor } from "./interceptor.js";
 import { installQualificationHook } from "./qualification.js";
@@ -23,10 +24,12 @@ function boot(): void {
   if (globalObject.__cribraGuardContentBooted === true) return;
   globalObject.__cribraGuardContentBooted = true;
 
+  let notify: ((capture: CaptureResult) => void) | undefined;
   const interceptor = new SubmissionInterceptor({
     registry: new AdapterRegistry(),
     store: new SnapshotStore(),
     document,
+    onCapture: (capture) => notify?.(capture),
   });
   interceptor.install();
 
@@ -34,7 +37,7 @@ function boot(): void {
     typeof __CRIBRA_CONTENT_QUALIFICATION__ !== "undefined" &&
     __CRIBRA_CONTENT_QUALIFICATION__
   ) {
-    installQualificationHook(interceptor);
+    notify = installQualificationHook(interceptor);
   }
 }
 

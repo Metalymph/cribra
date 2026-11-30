@@ -1808,6 +1808,51 @@ async function qualifyControllerIdentity(state, server) {
   }
 }
 
+async function qualifyAutomaticScan(state, server) {
+  const scenario = await openScenario(state, server, "native-textarea");
+  try {
+    const { page, cdp } = scenario;
+    const hook = "globalThis.__cribraGuardQualification";
+    await cdp.eval(`${hook}.enableAutoScan()`);
+    async function result() {
+      const end = Date.now() + 17000;
+      while (Date.now() < end) {
+        const value = await cdp.eval(`${hook}.scanStatus()`);
+        if (value && value.phase !== "scanning") return value;
+        await delay(50);
+      }
+      throw new Error("automatic scan did not finish");
+    }
+    await page.evaluate(() => window.__fixture.setEditorValue("hello world", true));
+    const first = await captureAfter(page, cdp, () => clickSubmit(page));
+    const clean = await result();
+    must("automatic scan: clean source reaches internal authorization", clean.phase === "authorized" && clean.summary?.findingCount === 0 && clean.summary?.candidateCount === 0);
+    check("automatic scan: result is correlated to captured snapshot", clean.snapshotId === first.capture.snapshotId && clean.summary.snapshotId === first.capture.snapshotId);
+    check("automatic scan: internal authorization never dispatches", server.count("submitted") === 0 && (await readFixture(page)).submitHandlerCalls === 0);
+    await page.evaluate(() => window.__fixture.setEditorValue("newer text", false));
+    const stale = await cdp.eval(`${hook}.scanStatus()`);
+    check("automatic scan: silent edit revokes current result", stale?.phase === "blocked" && stale.reason === "snapshot_unavailable");
+    await delay(150);
+    const token = "ghp_AbCdEf0123456789_AbCdEf0123456789";
+    await page.evaluate((value) => window.__fixture.setEditorValue(value, true), `token=${token}`);
+    const second = await captureAfter(page, cdp, () => clickSubmit(page));
+    const review = await result();
+    must("automatic scan: real WASM finding requires review", review.phase === "awaiting_review" && review.summary?.findingCount > 0);
+    check("automatic scan: fresh submission and snapshot", review.snapshotId === second.capture.snapshotId && review.submissionId !== clean.submissionId);
+    check("automatic scan: reply never echoes original source", !JSON.stringify(review).includes(token));
+    check("automatic scan: review does not modify editor or submit", (await page.evaluate(() => window.__fixture.editorValue())) === `token=${token}` && server.count("submitted") === 0);
+    await cdp.eval(`${hook}.closeTransaction()`);
+    await delay(150);
+    await page.evaluate(() => window.__fixture.setEditorValue(String.fromCharCode(0xd800), true));
+    await captureAfter(page, cdp, () => clickSubmit(page));
+    const invalid = await result();
+    check("automatic scan: ill-formed Unicode is blocked before scanning", invalid.phase === "blocked" && invalid.reason === "invalid_source");
+    check("automatic scan: invalid source leaves endpoint untouched", server.count("submitted") === 0 && (await readFixture(page)).submitHandlerCalls === 0);
+  } finally {
+    await scenario.close();
+  }
+}
+
 async function main() {
   if (!existsSync(contentDistDir)) {
     throw new Error(
@@ -1849,6 +1894,7 @@ async function main() {
       qualifyBoundedStore,
       qualifyPrivacy,
       qualifyControllerIdentity,
+      qualifyAutomaticScan,
     ];
 
     for (const scenario of scenarios) {
