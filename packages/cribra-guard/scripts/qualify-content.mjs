@@ -1853,6 +1853,74 @@ async function qualifyAutomaticScan(state, server) {
   }
 }
 
+async function qualifyReviewDecisions(state, server) {
+  const scenario = await openScenario(state, server, "native-textarea");
+  try {
+    const { page, cdp } = scenario;
+    const hook = "globalThis.__cribraGuardQualification";
+    const token = "ghp_AbCdEf0123456789_AbCdEf0123456789";
+    const original = `token=${token}`;
+    await cdp.eval(`${hook}.enableAutoScan()`);
+    const status = () => cdp.eval(`${hook}.scanStatus()`);
+    const decide = (selection) => cdp.eval(`${hook}.reviewDecision(${JSON.stringify(selection)})`);
+    async function waitForResult() {
+      const end = Date.now() + 17000;
+      while (Date.now() < end) {
+        const value = await status();
+        if (value && value.phase !== "scanning" && value.phase !== "reviewing") return value;
+        await delay(50);
+      }
+      throw new Error("review operation did not finish");
+    }
+    function selection(review, action) {
+      const { requestId, sessionId, submissionId, snapshotId } = review;
+      return { requestId, sessionId, submissionId, snapshotId, action,
+        ...(action === "approve_original" ? { confirmed: true } : {}) };
+    }
+    async function freshReview() {
+      await cdp.eval(`${hook}.closeTransaction()`);
+      await delay(150);
+      await page.evaluate((value) => window.__fixture.setEditorValue(value, true), original);
+      const capture = await captureAfter(page, cdp, () => clickSubmit(page));
+      const review = await waitForResult();
+      if (review.phase !== "awaiting_review" || review.snapshotId !== capture.capture.snapshotId) throw new Error("expected a fresh review");
+      return review;
+    }
+    const first = await freshReview();
+    const choice = selection(first, "approve_original");
+    check("review: missing affirmative confirmation is rejected", (await decide({ ...choice, confirmed: false })) === false);
+    check("review: stale selection does not authorize current review", (await decide({ ...choice, snapshotId: "old" })) === false && (await status())?.phase === "awaiting_review");
+    check("review: explicit original consent is accepted", (await decide(choice)) === true);
+    const approved = await waitForResult();
+    must("review: worker advances to original authorization", approved.phase === "authorized" && approved.authorizationKind === "original" && approved.snapshotId === first.snapshotId && approved.scanRequestId === first.requestId);
+    check("review: consent is not repeatable", (await decide(choice)) === false);
+    check("review: approval does not alter source or dispatch", (await page.evaluate(() => window.__fixture.editorValue())) === original && server.count("submitted") === 0);
+    check("review: authorization response is source-free", !JSON.stringify(approved).includes(token));
+    await page.evaluate(() => window.__fixture.setEditorValue("changed after approval", false));
+    const revoked = await status();
+    check("review: edit revokes original authorization", revoked?.phase === "blocked" && revoked.reason === "snapshot_unavailable");
+
+    const second = await freshReview();
+    check("review: old consent cannot advance a fresh review", (await decide(choice)) === false && (await status())?.snapshotId === second.snapshotId);
+    check("review: review-edit is accepted", (await decide(selection(second, "review_edit"))) === true);
+    const edited = await waitForResult();
+    check("review: review-edit cancels and releases source", edited.phase === "cancelled" && edited.reason === "user_review_edit" && (await cdp.status(second.snapshotId)) === "released");
+    check("review: review-edit preserves editor", (await page.evaluate(() => window.__fixture.editorValue())) === original);
+    const third = await freshReview();
+    check("review: explicit cancel is accepted", (await decide(selection(third, "cancel"))) === true);
+    const cancelled = await waitForResult();
+    check("review: cancellation is terminal and releases snapshot", cancelled.phase === "cancelled" && cancelled.reason === "user_cancelled" && (await cdp.status(third.snapshotId)) === "released" && (await decide(selection(third, "approve_original"))) === false);
+
+    const fourth = await freshReview();
+    await page.evaluate(() => window.__fixture.setEditorValue("newer user text", false));
+    check("review: stale DOM cannot be approved", (await decide(selection(fourth, "approve_original"))) === false && (await status())?.phase === "blocked");
+    check("review: all paths leave the submission endpoint untouched", server.count("submitted") === 0 && (await readFixture(page)).submitHandlerCalls === 0);
+    check("review: qualification consent hook is absent in page world", await page.evaluate(() => typeof globalThis.__cribraGuardQualification) === "undefined");
+  } finally {
+    await scenario.close();
+  }
+}
+
 async function main() {
   if (!existsSync(contentDistDir)) {
     throw new Error(
@@ -1895,6 +1963,7 @@ async function main() {
       qualifyPrivacy,
       qualifyControllerIdentity,
       qualifyAutomaticScan,
+      qualifyReviewDecisions,
     ];
 
     for (const scenario of scenarios) {

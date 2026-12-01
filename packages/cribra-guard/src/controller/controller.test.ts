@@ -217,6 +217,110 @@ test("closed session never starts a scanner operation", async () => {
   assert.equal(await runInitialScan(bound, request, async () => { calls++; return null; }, () => false), undefined);
   assert.equal(calls, 0);
 });
+
+
+// WEBEXT.1B.3C.1: authoritative worker state and explicit review decisions.
+import { buildReviewRequest, parseReviewRequest, parseReviewResult } from "./review-protocol.js";
+import { applyReview } from "./review.js";
+import type { GuardState } from "../guard/machine.js";
+
+async function reviewFixture(findings = 1, candidates = 0, coverage: "complete" | "unsupported" = "complete") {
+  const { bound, request } = scanFixture();
+  let state: GuardState | undefined;
+  const result = await runInitialScan(bound, request, async () => summary(request.snapshotId, findings, candidates, coverage), () => true, (next) => { state = next; });
+  assert.ok(result && state);
+  const ids = correlation(bound, request.requestId);
+  return { bound, state, result, ids };
+}
+
+test("initial scan retains authoritative metadata state without source", async () => {
+  const { state, result } = await reviewFixture();
+  assert.equal(state.phase, "awaiting_review");
+  assert.equal(result.phase, "awaiting_review");
+  assert.equal(JSON.stringify(state).includes("secret fixture"), false);
+});
+test("review choice is exact, correlated and requires explicit confirmation", async () => {
+  const { bound, ids } = await reviewFixture();
+  const selection = { ...ids, action: "approve_original", confirmed: true };
+  const request = buildReviewRequest(selection, bound, ids, "review-request");
+  assert.ok(request);
+  assert.deepEqual(parseReviewRequest(request, bound, ids.requestId), request);
+  const unrelated = { ...ids, sessionId: "unrelated" };
+  assert.equal(buildReviewRequest({ ...selection, sessionId: "unrelated" }, bound, unrelated, "review-request"), undefined);
+  for (const bad of [{ ...selection, confirmed: false }, { ...selection, confirmed: undefined }, { ...selection, snapshotId: "old" }, { ...selection, sessionId: "old" }, { ...selection, submissionId: "old" }, { ...selection, requestId: "old" }, { ...selection, source: "secret" }, { ...selection, action: "apply_transformation" }]) {
+    assert.equal(buildReviewRequest(bad, bound, ids, "review-request"), undefined);
+  }
+  for (const bad of [{ ...request, scanRequestId: "old" }, { ...request, requestId: ids.requestId }, { ...request, requestId: bound.requestId }, { ...request, snapshotId: "old" }, { ...request, confirmed: false }, { ...request, source: "secret" }, { ...request, action: "submit" }]) {
+    assert.equal(parseReviewRequest(bad, bound, ids.requestId), undefined);
+  }
+});
+for (const [findings, candidates] of [[1, 0], [0, 1], [1, 1]] as const) {
+  test(`explicit original approval is one-shot (${findings}/${candidates})`, async () => {
+    const { bound, state, ids } = await reviewFixture(findings, candidates);
+    const request = buildReviewRequest({ ...ids, action: "approve_original", confirmed: true }, bound, ids, "review-request");
+    assert.ok(request);
+    const outcome = applyReview(state, request);
+    assert.ok(outcome?.state.phase === "authorized");
+    assert.equal(outcome.state.authorization.kind, "original");
+    assert.equal(outcome.state.authorization.consumed, false);
+    assert.equal(outcome.state.authorization.snapshotId, ids.snapshotId);
+    assert.deepEqual(parseReviewResult(outcome.response, request), outcome.response);
+    assert.equal(applyReview(outcome.state, request), undefined);
+    assert.equal(applyReview(outcome.state, { ...request, requestId: "second-review" }), undefined);
+    assert.equal(applyReview(state, { ...request, snapshotId: "old" }), undefined);
+  });
+}
+for (const action of ["review_edit", "cancel"] as const) {
+  test(`${action} is terminal and does not authorize or emit a command`, async () => {
+    const { bound, state, ids } = await reviewFixture();
+    const request = buildReviewRequest({ ...ids, action }, bound, ids, "review-request");
+    assert.ok(request);
+    const outcome = applyReview(state, request);
+    assert.ok(outcome?.state.phase === "cancelled");
+    assert.equal(outcome.state.reason, action === "review_edit" ? "user_review_edit" : "user_cancelled");
+    assert.deepEqual(parseReviewResult(outcome.response, request), outcome.response);
+    assert.equal(applyReview(outcome.state, request), undefined);
+  });
+}
+test("unsupported coverage never approves original but permits cancellation", async () => {
+  const { bound, state, ids } = await reviewFixture(0, 0, "unsupported");
+  const approve = buildReviewRequest({ ...ids, action: "approve_original", confirmed: true }, bound, ids, "review-request");
+  const cancel = buildReviewRequest({ ...ids, action: "cancel" }, bound, ids, "cancel-request");
+  assert.ok(approve && cancel);
+  assert.equal(applyReview(state, approve), undefined);
+  assert.equal(applyReview(state, cancel)?.state.phase, "cancelled");
+});
+test("clean authorization cannot be converted into original approval", async () => {
+  const { bound, state, ids } = await reviewFixture(0, 0);
+  assert.equal(state.phase, "authorized");
+  const approve = buildReviewRequest({ ...ids, action: "approve_original", confirmed: true }, bound, ids, "review-request");
+  assert.ok(approve);
+  assert.equal(applyReview(state, approve), undefined);
+});
+test("review result rejects wrong action, stale identity and unexpected fields", async () => {
+  const { bound, state, ids } = await reviewFixture();
+  const request = buildReviewRequest({ ...ids, action: "approve_original", confirmed: true }, bound, ids, "review-request");
+  assert.ok(request);
+  const outcome = applyReview(state, request);
+  assert.ok(outcome);
+  const response = outcome.response;
+  for (const bad of [{ ...response, requestId: "old" }, { ...response, scanRequestId: "old" }, { ...response, sessionId: "old" }, { ...response, submissionId: "old" }, { ...response, snapshotId: "old" }, { ...response, authorizationKind: "clean" }, { ...response, phase: "cancelled" }, { ...response, source: "secret" }]) {
+    assert.equal(parseReviewResult(bad, request), undefined);
+  }
+});
+test("a disconnected initial scan never commits authoritative review state", async () => {
+  const { bound, request } = scanFixture();
+  let live = true;
+  let committed = 0;
+  let complete!: (value: unknown) => void;
+  const pending = runInitialScan(bound, request, () => new Promise((resolve) => { complete = resolve; }), () => live, () => { committed++; });
+  live = false;
+  complete(summary(request.snapshotId, 1));
+  assert.equal(await pending, undefined);
+  assert.equal(committed, 0);
+});
+
+
 test("client rejects stale, inconsistent or extra result fields", async () => {
   const { bound, request } = scanFixture();
   const ids = correlation(bound, request.requestId);

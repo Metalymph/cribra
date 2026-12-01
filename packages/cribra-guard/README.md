@@ -529,8 +529,8 @@ The worker accepts one initial scan per binding, uses the existing pinned Flow
 scanner, and runs the pure Guard initial scan transition. A clean complete scan
 produces an internal `authorized` phase, findings or candidates require review,
 and failures block. No phase grants the browser permission to dispatch in this
-milestone. The initial machine result is projected to metadata only; durable
-review state and consent/transform orchestration are deferred.
+milestone. The initial result is projected to metadata only. In WEBEXT.1B.3C.1,
+the worker additionally retains the authoritative metadata-only state for review.
 
 The controller rejects oversized or ill-formed UTF-16 input before WASM,
 correlates replies to the request, session, submission and snapshot, and checks
@@ -547,6 +547,30 @@ The hook is qualification-only, not a consent interface. The production
 manifest, artifact lock, scanner request policy, dependencies and host
 permissions remain unchanged. No user text is sent to a remote endpoint by
 this controller. The local page's unrelated network paths remain outside
-interception. Subsequent phases must retain authoritative machine state,
-qualify worker interruption during real in-flight operations, and perform final
-synchronous DOM verification before any future dispatch.
+interception. Subsequent phases must qualify worker interruption during real
+in-flight operations and perform final synchronous DOM verification before any
+future dispatch.
+
+### WEBEXT.1B.3C.1 — Review decisions (qualification only)
+
+The authenticated worker port retains the Guard machine state after a successful
+initial scan, never the original source. Only an awaiting-review transaction may
+accept an explicit review decision. The request binds the session, submission,
+snapshot and initial scan request to a fresh request ID. The worker parses exact
+schemas, requires literal affirmative confirmation for original approval, and
+applies the existing state machine. Original approval sets an internal,
+unconsumed original authorization; edit and cancel are terminal. Unsupported
+coverage cannot approve the original. A duplicate, premature, malformed or
+unrelated wire decision closes the session; a stale local selection is rejected
+without applying it to the newer review. No transformation or submit command
+is accepted or emitted. The client verifies the live snapshot before posting and
+before accepting the reply, uses a five-second reply deadline and keeps the
+existing snapshot monitor. Cancellation releases the snapshot and port; loss of
+the port or lifecycle invalidation clears the authoritative state. No retry or
+reconnect is performed. The worker cannot observe DOM state directly and the
+local read-back remains mandatory; no remote delivery claim is made.
+
+The review hook is an isolated-world qualification driver, not a real user
+consent surface. Production still has no controller port or content script.
+The real UI, transformed replacement/revalidation, final dispatch, and actual
+worker termination during in-flight operations are separate qualifications.

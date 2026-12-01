@@ -43,6 +43,7 @@ export interface ContentQualificationHook {
   readonly closeTransaction: () => void;
   readonly enableAutoScan: () => void;
   readonly scanStatus: () => ScanView | undefined;
+  readonly reviewDecision: (selection: unknown) => boolean;
   /** Test the persisted lifecycle without trusting page-dispatched events. */
   readonly simulatePersistedLifecycle: (phase: "hide" | "show") => void;
   readonly dispose: () => void;
@@ -79,6 +80,7 @@ export function installQualificationHook(
     closeTransaction: () => controller.close(),
     enableAutoScan: () => { controller.close(); automatic = true; },
     scanStatus: () => controller.currentScan(),
+    reviewDecision: (selection) => controller.review(selection),
     simulatePersistedLifecycle: (phase) => {
       const event = new PageTransitionEvent(
         phase === "hide" ? "pagehide" : "pageshow",
