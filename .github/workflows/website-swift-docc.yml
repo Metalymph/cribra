@@ -95,7 +95,7 @@ jobs:
           done
 
           node --version
-          node --version | grep -Fx "v22.22.0"
+          node --version | grep -Fx "v$(cat website/.nvmrc)"
           npm --version
           python3 --version
           just --version
