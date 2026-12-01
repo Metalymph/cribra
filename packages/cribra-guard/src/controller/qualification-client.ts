@@ -4,12 +4,14 @@ import { CONTROLLER_PORT, parseBound } from "./protocol.js";
 import type { BeginRequest, BoundResponse } from "./protocol.js";
 import { correlation, parseInitialResult, validSource } from "./scan-protocol.js";
 import type { InitialScanResponse, ScanIdentity } from "./scan-protocol.js";
+import { buildReviewRequest, parseReviewResult } from "./review-protocol.js";
+import type { ReviewRequest, ReviewResponse } from "./review-protocol.js";
 
 export type BindingResult =
   | { readonly status: "bound"; readonly binding: BoundResponse }
   | { readonly status: "blocked"; readonly reason: "busy" | "snapshot_unavailable" | "transport_failure" | "timeout" | "invalid_response" };
 type LocalReason = Extract<BindingResult, { status: "blocked" }>["reason"] | "invalid_source";
-export type ScanView = InitialScanResponse | { readonly phase: "scanning"; readonly snapshotId: string } | { readonly phase: "blocked"; readonly snapshotId: string; readonly reason: LocalReason };
+export type ScanView = InitialScanResponse | ReviewResponse | { readonly phase: "scanning" | "reviewing"; readonly snapshotId: string } | { readonly phase: "blocked"; readonly snapshotId: string; readonly reason: LocalReason };
 
 export class QualificationControllerClient {
   private port: chrome.runtime.Port | undefined;
@@ -17,6 +19,7 @@ export class QualificationControllerClient {
   private binding: BoundResponse | undefined;
   private cancelPending: (() => void) | undefined;
   private scanIds: ScanIdentity | undefined;
+  private reviewRequest: ReviewRequest | undefined;
   private scanView: ScanView | undefined;
   private deadline: ReturnType<typeof setTimeout> | undefined;
   private monitor: ReturnType<typeof setInterval> | undefined;
@@ -75,6 +78,17 @@ export class QualificationControllerClient {
       port.onMessage.addListener((message: unknown) => {
         if (this.port !== port) return;
         if (!pending) {
+          if (auto && this.reviewRequest !== undefined && this.scanView?.phase === "reviewing") {
+            const result = parseReviewResult(message, this.reviewRequest);
+            if (result === undefined) { fail("invalid_response"); return; }
+            if (!this.interceptor.verifySnapshot(snapshotId)) { fail("snapshot_unavailable"); return; }
+            if (this.deadline !== undefined) clearTimeout(this.deadline);
+            this.deadline = undefined;
+            this.reviewRequest = undefined;
+            if (result.phase === "cancelled") this.close();
+            this.scanView = result;
+            return;
+          }
           if (!auto || this.scanIds === undefined || this.scanView?.phase !== "scanning") { fail("invalid_response"); return; }
           const result = parseInitialResult(message, this.scanIds);
           if (result === undefined) { fail("invalid_response"); return; }
@@ -103,6 +117,30 @@ export class QualificationControllerClient {
       });
       try { port.postMessage(request); } catch { fail("transport_failure"); }
     });
+  }
+
+  /** Qualification-only explicit choice. Never inferred from DOM events. */
+  review(selection: unknown): boolean {
+    const view = this.currentScan();
+    const port = this.port;
+    const bound = this.binding;
+    if (view?.phase !== "awaiting_review" || port === undefined || bound === undefined || this.reviewRequest !== undefined) return false;
+    const request = buildReviewRequest(selection, bound, view, crypto.randomUUID());
+    if (request === undefined) return false;
+    // Reject unavailable original consent locally; worker independently checks policy.
+    if (request.action === "approve_original" && view.summary.coverage !== "complete") return false;
+    if (!this.interceptor.verifySnapshot(request.snapshotId)) {
+      this.abort(request.snapshotId, "snapshot_unavailable");
+      return false;
+    }
+    this.reviewRequest = request;
+    this.scanView = { phase: "reviewing", snapshotId: request.snapshotId };
+    this.deadline = setTimeout(() => {
+      if (this.port === port && this.reviewRequest === request) this.abort(request.snapshotId, "timeout");
+    }, 5000);
+    try { port.postMessage(request); }
+    catch { this.abort(request.snapshotId, "transport_failure"); return false; }
+    return true;
   }
 
   current(): BoundResponse | undefined {
@@ -135,6 +173,7 @@ export class QualificationControllerClient {
     this.binding = undefined;
     this.cancelPending = undefined;
     this.scanIds = undefined;
+    this.reviewRequest = undefined;
     this.scanView = undefined;
     if (this.deadline !== undefined) clearTimeout(this.deadline);
     if (this.monitor !== undefined) clearInterval(this.monitor);
