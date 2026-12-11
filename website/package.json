@@ -54,9 +54,6 @@
     "typescript-eslint": "^8.46.3"
   },
   "overrides": {
-    "@typescript-eslint/scope-manager": "8.46.3",
-    "@typescript-eslint/types": "8.46.3",
-    "@typescript-eslint/visitor-keys": "8.46.3",
     "postcss-selector-parser": "^7.1.6",
     "yaml-language-server": {
       "yaml": "2.8.4"
