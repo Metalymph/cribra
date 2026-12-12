@@ -1,6 +1,6 @@
 /** Builds the installed package with webpack and runs the production bundle. */
 
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -83,6 +83,43 @@ try {
       resolvePromise(result);
     });
   });
+  // Generate fixture HTML from the emitted entrypoint assets.
+  const entrypoint = stats.compilation.entrypoints.get("main");
+  if (entrypoint === undefined) {
+    throw new Error("webpack emitted no main entrypoint");
+  }
+
+  const scripts = entrypoint.getFiles().filter((file) => file.endsWith(".js"));
+  if (scripts.length === 0) {
+    throw new Error("webpack main entrypoint has no JavaScript assets");
+  }
+
+  const publicPath = configModule.default.output.publicPath;
+  if (publicPath !== "/app/") {
+    throw new Error("Unexpected webpack public path");
+  }
+
+  for (const file of scripts) {
+    if (!/^assets\/[A-Za-z0-9._-]+\.js$/.test(file)) {
+      throw new Error(`Unexpected webpack entrypoint asset: ${file}`);
+    }
+  }
+
+  const template = await readFile(resolve(appDir, "index.html"), "utf8");
+  if (template.split("</body>").length !== 2) {
+    throw new Error("Expected exactly one closing body tag");
+  }
+
+  const tags = scripts
+    .map((file) => `<script type="module" src="${publicPath}${file}"></script>`)
+    .join("\n");
+
+  await writeFile(
+    resolve(outDir, "index.html"),
+    template.replace("</body>", `${tags}\n</body>`),
+    "utf8",
+  );
+
   const files = await walkFiles(outDir);
   const wasm = files.filter((file) => file.endsWith(".wasm"));
   if (wasm.length === 0) throw new Error("webpack emitted no WASM asset");

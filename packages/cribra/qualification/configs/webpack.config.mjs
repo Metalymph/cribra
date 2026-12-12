@@ -1,7 +1,3 @@
-import { resolve } from "node:path";
-
-import HtmlWebpackPlugin from "html-webpack-plugin";
-
 const appDir = process.env.CRIBRA_APP_DIR;
 const outDir = process.env.CRIBRA_OUT_DIR;
 if (!appDir || !outDir) {
@@ -39,14 +35,6 @@ export default {
       },
     ],
   },
-  plugins: [
-    new HtmlWebpackPlugin({
-      template: resolve(appDir, "index.html"),
-      filename: "index.html",
-      inject: "body",
-      scriptLoading: "module",
-    }),
-  ],
   optimization: {
     minimize: false,
   },
