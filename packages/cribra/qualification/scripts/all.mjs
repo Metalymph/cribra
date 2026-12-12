@@ -61,7 +61,6 @@ async function readToolVersions() {
     vite: await tool("vite"),
     webpack: await tool("webpack"),
     "webpack-cli": await tool("webpack-cli"),
-    "html-webpack-plugin": await tool("html-webpack-plugin"),
     declared: manifest.devDependencies,
     node: process.version,
     npm: spawnSync("npm", ["--version"], { encoding: "utf8" }).stdout.trim(),
