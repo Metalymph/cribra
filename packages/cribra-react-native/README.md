@@ -503,7 +503,7 @@ iOS:
 cd consumer
 npm install
 cd ios
-pod install
+bundle exec pod install
 xcodebuild -workspace CribraConsumer.xcworkspace \
   -scheme CribraConsumer -configuration Debug -sdk iphonesimulator \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' build
@@ -644,3 +644,13 @@ does not modify the WebAssembly API, Core, or the released C ABI protocol.
 
 See [QUALIFICATION.md](./QUALIFICATION.md) for the build, ABI, parity,
 lifecycle, sanitizer, reload, size, and limitation record.
+
+### iOS qualification tooling
+
+The qualification consumer uses its committed `Gemfile.lock`.
+Install Bundler 4.1.0 using a compatible Ruby version, then run
+`bundle config set --local path vendor/bundle` and `bundle install`
+from the consumer directory before installing pods.
+
+Build the Cribra native XCFramework before running
+`bundle exec pod install`.

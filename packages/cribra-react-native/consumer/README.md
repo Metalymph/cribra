@@ -24,8 +24,12 @@ replace the simulator/emulator harness.
 ## Run
 
 ```sh
-npm install
-cd ios && pod install
+npm ci
+# Build the native XCFramework before installing pods.
+(cd .. && bash scripts/build-native.sh ios)
+bundle config set --local path vendor/bundle
+bundle install
+(cd ios && bundle exec pod install)
 # or, for Android, create android/local.properties with sdk.dir=...
 npx react-native start --port 8081
 ```
