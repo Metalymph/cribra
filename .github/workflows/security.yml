@@ -6,6 +6,15 @@ on:
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
+      - "packages/cribra-react-native/tools/oracle/Cargo.toml"
+      - "packages/cribra-react-native/tools/oracle/Cargo.lock"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/Gemfile"
+      - "**/Gemfile.lock"
+      - "**/pyproject.toml"
+      - "**/requirements*.txt"
+      - ".github/security/**"
       - ".github/workflows/security.yml"
 
   pull_request:
@@ -34,5 +43,77 @@ jobs:
       - name: Install cargo-audit
         run: cargo install cargo-audit --version 0.23.0 --locked
 
-      - name: Audit dependencies
+      - name: Audit workspace dependencies
         run: cargo audit --file Cargo.lock
+
+      - name: Audit React Native oracle dependencies
+        run: cargo audit --file packages/cribra-react-native/tools/oracle/Cargo.lock
+
+  npm-audit:
+    name: npm dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Audit tracked npm lockfiles
+        run: python3 .github/security/npm-audit.py
+
+  ruby-audit:
+    name: RubyGems dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+
+      - name: Install Ruby audit tool
+        run: gem install bundler-audit --version 0.9.3 --no-document
+
+      - name: Audit tracked Ruby lockfiles
+        run: python3 .github/security/ruby-audit.py
+
+  python-audit:
+    name: Python dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install Python audit tool
+        run: python -m pip install pip-audit==2.10.1
+
+      - name: Audit Python dependencies
+        run: python .github/security/python-audit.py
+
+  policy-tests:
+    name: Security policy regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Test exception policies
+        run: python3 -B .github/security/test_audit_policy.py
