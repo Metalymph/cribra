@@ -5,7 +5,7 @@
   "description": "TypeScript MCP client interoperability qualification for the cribra-mcp stdio server.",
   "engines": { "node": ">=22" },
   "dependencies": {
-    "@modelcontextprotocol/client": "2.4.0",
-    "ajv": "8.18.0"
+    "@modelcontextprotocol/client": "2.5.0",
+    "ajv": "8.20.0"
   }
 }
