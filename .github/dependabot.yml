@@ -2,7 +2,9 @@ version: 2
 
 updates:
   - package-ecosystem: cargo
-    directory: "/"
+    directories:
+      - "/"
+      - "/packages/cribra-react-native/tools/oracle"
     schedule:
       interval: weekly
       day: monday
@@ -29,3 +31,73 @@ updates:
     labels:
       - "dependencies"
       - "github-actions"
+
+  - package-ecosystem: npm
+    directories:
+      - "/crates/cribra-mcp/qualification/typescript"
+      - "/packages/cribra"
+      - "/packages/cribra/qualification"
+      - "/packages/cribra-guard"
+      - "/packages/cribra-react-native"
+      - "/packages/cribra-react-native/consumer"
+      - "/website"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:30"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    groups:
+      compatible-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: bundler
+    directories:
+      - "/packages/cribra-react-native/consumer"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:45"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    groups:
+      compatible-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: pip
+    directories:
+      - "/bindings/python"
+      - "/crates/cribra-mcp/qualification/python"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    groups:
+      compatible-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

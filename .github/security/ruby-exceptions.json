@@ -1,0 +1,11 @@
+[
+  {
+    "manifest": "packages/cribra-react-native/consumer/Gemfile.lock",
+    "package": "activesupport",
+    "version": "7.2.4",
+    "advisory": "GHSA-8474-xrp6-wh69",
+    "severity": "high",
+    "reason": "CocoaPods Core 1.17.0 requires ActiveSupport below 8. Qualification tooling only; no Rails application server.",
+    "expires": "2027-01-12"
+  }
+]
