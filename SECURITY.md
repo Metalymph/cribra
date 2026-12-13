@@ -9,11 +9,8 @@ Security issues should be reported privately whenever possible.
 
 | Version | Supported |
 | --- | --- |
-| 0.4.x | Yes — current release line |
-| 0.3.x | No |
-| 0.2.x | No |
-| 0.1.x | No |
-| < 0.1 | No |
+| 0.7.x | Yes — current active minor line |
+| < 0.7 | No |
 
 Until Cribra reaches 1.0, security support follows the current active minor
 release line unless a release announcement explicitly states otherwise.
@@ -28,7 +25,8 @@ available.
 A useful report should include:
 
 - affected Cribra version or commit;
-- affected surface (`cribra`, `cribra-cli`, native C ABI, or `cribra-wasm`);
+- affected surface (Rust core, CLI, native C ABI, WASM, MCP,
+  language bindings, React Native SDK, or qualification tooling);
 - enabled crate features where relevant;
 - operating system and architecture where relevant;
 - a minimal synthetic reproducer;
@@ -96,8 +94,6 @@ Security invariants include:
 - stdin and explicit-file scanning use the same core scanner semantics;
 - the standalone binary remains a thin adapter over the reusable library.
 
-Directory/repository traversal is not part of the v0.4.4 CLI contract.
-
 ## Native C ABI
 
 The native C ABI is a dedicated interoperability adapter.
@@ -151,6 +147,35 @@ Where applicable, parity includes:
 - supported transformed output.
 
 Representations may differ. Classification semantics may not.
+
+## Dependency Security
+
+The Security CI workflow audits:
+
+- the primary Cargo workspace and independent Rust qualification tools;
+- tracked npm lockfiles;
+- tracked RubyGems lockfiles;
+- Python qualification and SDK packaging dependencies.
+
+Dependency audits and security policy regression tests are required
+status checks before merging into the main branch.
+
+Known upstream-blocked advisories may be covered by narrowly scoped,
+temporary CI exceptions. Exceptions identify the affected manifest,
+package, advisory, installed version, severity, rationale and expiration.
+
+Exceptions do not constitute a vulnerability fix or a declaration
+that an affected dependency is safe. Corresponding Dependabot alerts
+remain visible until remediation is available.
+
+New or changed advisories, expired or obsolete exceptions, malformed
+audit reports and audit execution failures block the relevant gate.
+
+Python dependency audits currently evaluate resolved dependencies
+rather than a fully locked transitive dependency graph.
+
+See [the security baseline](docs/security-baseline.md) for the
+recorded qualification scope and remaining upstream blockers.
 
 ## Disclosure and Response
 
