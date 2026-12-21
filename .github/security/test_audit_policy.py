@@ -4,6 +4,7 @@ import copy
 import datetime
 import importlib.util
 import unittest
+import tempfile
 import subprocess
 import json
 from pathlib import Path
@@ -36,11 +37,62 @@ RUBY_MANIFEST = (
 )
 
 
-class NpmPolicyTests(unittest.TestCase):
+class PolicyFixtureTests(unittest.TestCase):
+    """Provide isolated policy inputs without mocking enforcement."""
+
+    def configure_policy(self, module, entries):
+        directory = tempfile.TemporaryDirectory(
+            prefix="cribra-audit-test-"
+        )
+        self.addCleanup(directory.cleanup)
+
+        self.root = Path(directory.name)
+        self.policy_path = self.root / "exceptions.json"
+        self.policy_path.write_text(json.dumps(entries))
+
+        for name, value in (
+            ("ROOT", self.root),
+            ("POLICY", self.policy_path),
+            ("TODAY", BASELINE_DATE),
+        ):
+            patcher = patch.object(module, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+        return module.load_policy()
+
+
+class NpmPolicyTests(PolicyFixtureTests):
 
     def setUp(self):
-        with patch.object(npm, "TODAY", BASELINE_DATE):
-            self.policy = npm.load_policy()
+        self.policy = self.configure_policy(npm, [{
+            "manifest": NPM_MANIFEST,
+            "package": "glob",
+            "advisory": "GHSA-c6wh-w8c3-cv3g",
+            "severity": "moderate",
+            "installed": {
+                "node_modules/glob": "7.2.3",
+            },
+            "reason": "Synthetic regression test fixture.",
+            "expires": "2027-01-12",
+        }])
+
+        lock = {
+            "lockfileVersion": 3,
+            "packages": {
+                "node_modules/glob": {
+                    "version": "7.2.3",
+                },
+            },
+        }
+
+        for manifest in (
+            NPM_MANIFEST,
+            "website/package-lock.json",
+        ):
+            path = self.root / manifest
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(lock))
 
         self.report = {
             "glob": {
@@ -137,11 +189,44 @@ class NpmPolicyTests(unittest.TestCase):
                 npm.load_policy()
 
 
-class RubyPolicyTests(unittest.TestCase):
+    def test_empty_policy_clean_report(self):
+        self.policy_path.write_text("[]")
+        policy = npm.load_policy()
+        self.assertEqual(policy, {})
+
+        used = set()
+        self.assertEqual(
+            npm.inspect(NPM_MANIFEST, {}, policy, used),
+            [],
+        )
+        self.assertEqual(used, set())
+
+    def test_empty_policy_unapproved_advisory(self):
+        self.policy_path.write_text("[]")
+        policy = npm.load_policy()
+
+        used = set()
+        failures = npm.inspect(
+            NPM_MANIFEST, self.report, policy, used
+        )
+
+        self.assertEqual(len(failures), 1)
+        self.assertIn("Unapproved advisory", failures[0])
+        self.assertEqual(used, set())
+
+
+class RubyPolicyTests(PolicyFixtureTests):
 
     def setUp(self):
-        with patch.object(ruby, "TODAY", BASELINE_DATE):
-            self.policy = ruby.load_policy()
+        self.policy = self.configure_policy(ruby, [{
+            "manifest": RUBY_MANIFEST,
+            "package": "activesupport",
+            "version": "7.2.4",
+            "advisory": "GHSA-8474-xrp6-wh69",
+            "severity": "high",
+            "reason": "Synthetic regression test fixture.",
+            "expires": "2027-01-12",
+        }])
 
         self.findings = [{
             "type": "unpatched_gem",
@@ -203,6 +288,29 @@ class RubyPolicyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ruby.load_policy()
 
+
+
+    def test_empty_policy_clean_report(self):
+        self.policy_path.write_text("[]")
+        policy = ruby.load_policy()
+        self.assertEqual(policy, {})
+
+        used = set()
+        ruby.inspect(RUBY_MANIFEST, [], policy, used)
+        self.assertEqual(used, set())
+
+    def test_empty_policy_unapproved_advisory(self):
+        self.policy_path.write_text("[]")
+        policy = ruby.load_policy()
+
+        used = set()
+        with self.assertRaisesRegex(
+            ValueError, "Unapproved advisory"
+        ):
+            ruby.inspect(
+                RUBY_MANIFEST, self.findings, policy, used
+            )
+        self.assertEqual(used, set())
 
 
 class AuditFailureTests(unittest.TestCase):
