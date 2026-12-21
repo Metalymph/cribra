@@ -1,16 +1,5 @@
 [
   {
-    "manifest": "packages/cribra-react-native/consumer/package-lock.json",
-    "package": "glob",
-    "advisory": "GHSA-c6wh-w8c3-cv3g",
-    "severity": "moderate",
-    "installed": {
-      "node_modules/glob": "7.2.3"
-    },
-    "reason": "Blocked by upstream Jest and ESLint dependency constraints.",
-    "expires": "2027-01-12"
-  },
-  {
     "manifest": "website/package-lock.json",
     "package": "css-what",
     "advisory": "GHSA-4x64-245j-54h4",
