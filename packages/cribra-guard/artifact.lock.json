@@ -22,12 +22,16 @@
     },
     "linux-x64": {
       "productionWasm": {
-        "bytes": 1420144,
-        "sha256": "a5bd3f0b498fedc62f5af1b91e44693ac2417b07eddfbba81cdede3356fccd4a"
+        "bytes": 1424847,
+        "sha256": "1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f"
       },
       "glue": {
         "bytes": 94659,
         "sha256": "2583d2a30c286f725d46283c8cbdb6245d97a52b492f458c5eefdbfcb01467cb"
+      },
+      "rawWasm": {
+        "bytes": 1825267,
+        "sha256": "9c1d2e6fdd885bbb4f68317fc1ea690c9a0af00555bc6e1daeb8517784354057"
       }
     }
   }

@@ -60,8 +60,10 @@ into the artifact.
   symbol ordering are host-specific.
 - Production WASM (`darwin-arm64`): 1,420,144 bytes
   - SHA-256 `b3706880cbe172f1ad471bbbd1b3eb54ff38af1eb0b7d77c0130e327f1d7e990`
-- Production WASM (`linux-x64`, CI): 1,420,144 bytes
-  - SHA-256 `a5bd3f0b498fedc62f5af1b91e44693ac2417b07eddfbba81cdede3356fccd4a`
+- Production WASM (`linux-x64`, CI): 1,424,847 bytes
+  - SHA-256 `1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f`
+- The preserved `darwin-arm64` digest has not been regenerated for this
+  dependency set; rebuild it on Darwin with `npm run build:lock` before use.
 - Raw wasm-bindgen WASM before `-Oz` (`darwin-arm64`): 1,818,487 bytes
   - SHA-256 `3563d087ec2288358ade5fae58c002832727361a8e6002b4c0af8c435facfa06`
 - Generated glue: 94,659 bytes

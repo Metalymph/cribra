@@ -49,10 +49,15 @@ profile:  flow
 ```text
 platform: linux-x64
 path:     .build/flow/cribra_bg.wasm
-bytes:    1420144
-sha256:   a5bd3f0b498fedc62f5af1b91e44693ac2417b07eddfbba81cdede3356fccd4a
+bytes:    1424847
+sha256:   1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f
 profile:  flow
 ```
+
+The `darwin-arm64` production and raw WASM measurements are preserved from the
+previous dependency set and were not regenerated in this Linux qualification
+environment. Rebuild them on Darwin with `npm run build:lock` before relying on
+that host-specific entry.
 
 The Linux CI run produced exactly the pinned `linux-x64` digest.
 
