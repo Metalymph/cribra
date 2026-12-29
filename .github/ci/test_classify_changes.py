@@ -134,6 +134,61 @@ class ClassificationTests(unittest.TestCase):
         self.assertTrue(plan["full_qualification"])
         self.assertEqual(plan["reasons"], ["unknown_path"])
 
+    def test_unknown_dependency_manifests_fail_closed(self):
+        manifests = (
+            ("crates/unmapped/Cargo.toml", "Security audits: Rust"),
+            ("third-party/app/package-lock.json", "Security audits: npm"),
+            ("vendor/unmapped/Gemfile.lock", "Security audits: Ruby"),
+            ("tools/unmapped/requirements-dev.txt", "Security audits: Python"),
+        )
+        for path, audit_category in manifests:
+            with self.subTest(path=path):
+                plan = self.plan(request(change(path)))
+                self.assertTrue(plan["full_qualification"])
+                self.assertEqual(plan["reasons"], ["unknown_path"])
+                self.assertNotIn(audit_category, plan["qualifications"])
+
+    def test_unknown_dependency_manifest_renames_fail_closed(self):
+        for old_path, new_path in (
+            ("old/Cargo.toml", "crates/unmapped/Cargo.toml"),
+            ("old/package.json", "third-party/app/package.json"),
+            ("old/Gemfile", "vendor/unmapped/Gemfile"),
+            ("old/pyproject.toml", "tools/unmapped/pyproject.toml"),
+        ):
+            with self.subTest(old_path=old_path, new_path=new_path):
+                plan = self.plan(request(change(
+                    new_path,
+                    status="renamed",
+                    previous_path=old_path,
+                )))
+                self.assertTrue(plan["full_qualification"])
+                self.assertEqual(plan["reasons"], ["unknown_path"])
+
+    def test_known_manifest_paths_keep_component_and_audit_categories(self):
+        cases = (
+            (
+                "crates/cribra-mcp/Cargo.toml",
+                ["Rust native", "MSRV", "MCP", "Security audits: Rust"],
+            ),
+            (
+                "website/package-lock.json",
+                ["Website", "Security audits: npm"],
+            ),
+            (
+                "packages/cribra-react-native/consumer/Gemfile.lock",
+                ["React Native", "Security audits: Ruby"],
+            ),
+            (
+                "bindings/python/requirements-build.txt",
+                ["Security audits: Python"],
+            ),
+        )
+        for path, expected in cases:
+            with self.subTest(path=path):
+                plan = self.plan(request(change(path)))
+                self.assertFalse(plan["full_qualification"])
+                self.assertEqual(plan["qualifications"], expected)
+
     def test_invalid_input_returns_full_plan_and_error_status(self):
         plan, status = CLASSIFIER.classify({"changes": "not-a-list"})
         self.assertTrue(plan["full_qualification"])

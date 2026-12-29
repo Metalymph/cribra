@@ -106,12 +106,8 @@ def _full_reason(path):
     return None
 
 
-def _path_categories(path):
+def _component_categories(path):
     categories = set()
-    name = PurePosixPath(path).name
-
-    if _full_reason(path):
-        return None
 
     if _is_under(path, "website"):
         _add(categories, "Website")
@@ -167,6 +163,13 @@ def _path_categories(path):
     if _is_under(path, "packages/cribra-guard"):
         _add(categories, "Cribra Guard")
 
+    return categories
+
+
+def _dependency_audit_categories(path):
+    categories = set()
+    name = PurePosixPath(path).name
+
     if name in {"Cargo.toml", "Cargo.lock"}:
         _add(categories, "Security audits: Rust")
     if name in {
@@ -185,6 +188,25 @@ def _path_categories(path):
         or (name.startswith("requirements") and name.endswith(".txt"))
     ):
         _add(categories, "Security audits: Python")
+
+    return categories
+
+
+def _standalone_dependency_path(path):
+    return _is_under(path, "bindings/python")
+
+
+def _path_categories(path):
+    if _full_reason(path):
+        return None
+
+    categories = _component_categories(path)
+    audit_categories = _dependency_audit_categories(path)
+
+    if audit_categories:
+        if not categories and not _standalone_dependency_path(path):
+            return None
+        categories.update(audit_categories)
 
     return categories or None
 

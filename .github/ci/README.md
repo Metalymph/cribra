@@ -42,8 +42,15 @@ requests always select the full plan.
 | React Native package/consumer | React Native |
 | Cribra TypeScript package | TypeScript |
 | Cribra Guard package | Cribra Guard |
-| Ecosystem manifests and lockfiles | Matching security audit, plus path-specific qualification |
+| Ecosystem manifests and lockfiles under recognized component or standalone paths | Matching security audit, plus path-specific qualification |
 | Root Cargo workspace, `.github/**`, toolchain/configuration inputs, unknown paths | Full qualification |
+
+Dependency audit filename matches are supplemental: they are not sufficient to
+establish ownership of an unknown repository path. Known component prefixes
+(such as `website/**`, the `crates/cribra-*` crates, and package directories)
+and explicitly supported standalone paths (currently `bindings/python/**`)
+may add their matching security audit category. Unmapped dependency
+manifests, including both sides of renames, select full qualification.
 
 This classifier is not wired into workflows and does not change current job
 execution. Run its focused tests with:
