@@ -28,7 +28,7 @@ contain a different build.
 | wasm-bindgen CLI | 0.2.126 (matches `Cargo.lock`) |
 | wasm-opt | 133 |
 | esbuild | 0.28.2 |
-| Node.js | 26.13.1 |
+| Node.js | 26.15.1 |
 
 ## Production artifact
 
@@ -41,8 +41,8 @@ therefore pins one digest per host key and fails closed for unknown hosts. The
 platform: darwin-arm64
 path:     .build/flow/cribra_bg.wasm
 shipped:  dist/wasm/cribra_bg.wasm
-bytes:    1420144
-sha256:   b3706880cbe172f1ad471bbbd1b3eb54ff38af1eb0b7d77c0130e327f1d7e990
+bytes:    1424847
+sha256:   1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f
 profile:  flow
 ```
 
@@ -54,10 +54,10 @@ sha256:   1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f
 profile:  flow
 ```
 
-The `darwin-arm64` production and raw WASM measurements are preserved from the
-previous dependency set and were not regenerated in this Linux qualification
-environment. Rebuild them on Darwin with `npm run build:lock` before relying on
-that host-specific entry.
+The Darwin measurements were regenerated on `darwin-arm64` with the pinned
+toolchain above. A second `npm run build` reproduced the raw WASM, production
+WASM, and glue byte-for-byte. `npm run qa` passed the 72 WASM-host checks and
+206 content checks using Chrome for Testing 161.0.8219.4.
 
 The Linux CI run produced exactly the pinned `linux-x64` digest.
 
@@ -70,8 +70,8 @@ wasm-bindgen CLI was installed from source or a prebuilt archive.
 ```text
 platform: darwin-arm64
 path:     .build/raw/cribra_bg.wasm
-bytes:    1818487
-sha256:   3563d087ec2288358ade5fae58c002832727361a8e6002b4c0af8c435facfa06
+bytes:    1825267
+sha256:   6a16feb8c2cd27183e50d5436f5f0e42b775606a42ca17e03515368b637157c5
 ```
 
 The raw Linux artifact differs only in the wasm-bindgen producers metadata; it

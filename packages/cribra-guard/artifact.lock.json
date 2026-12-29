@@ -8,16 +8,16 @@
   "artifacts": {
     "darwin-arm64": {
       "productionWasm": {
-        "bytes": 1420144,
-        "sha256": "b3706880cbe172f1ad471bbbd1b3eb54ff38af1eb0b7d77c0130e327f1d7e990"
+        "bytes": 1424847,
+        "sha256": "1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f"
       },
       "glue": {
         "bytes": 94659,
         "sha256": "2583d2a30c286f725d46283c8cbdb6245d97a52b492f458c5eefdbfcb01467cb"
       },
       "rawWasm": {
-        "bytes": 1818487,
-        "sha256": "3563d087ec2288358ade5fae58c002832727361a8e6002b4c0af8c435facfa06"
+        "bytes": 1825267,
+        "sha256": "6a16feb8c2cd27183e50d5436f5f0e42b775606a42ca17e03515368b637157c5"
       }
     },
     "linux-x64": {

@@ -58,16 +58,19 @@ into the artifact.
 - Registry and toolchain source paths are remapped; the build pins one
   production digest per build host because rustc's crate disambiguators and
   symbol ordering are host-specific.
-- Production WASM (`darwin-arm64`): 1,420,144 bytes
-  - SHA-256 `b3706880cbe172f1ad471bbbd1b3eb54ff38af1eb0b7d77c0130e327f1d7e990`
+- Production WASM (`darwin-arm64`): 1,424,847 bytes
+  - SHA-256 `1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f`
 - Production WASM (`linux-x64`, CI): 1,424,847 bytes
   - SHA-256 `1a17e52c344263a787e7725a41dbf93c7f9f3bad6114ae309061d9c10580ba1f`
-- The preserved `darwin-arm64` digest has not been regenerated for this
-  dependency set; rebuild it on Darwin with `npm run build:lock` before use.
-- Raw wasm-bindgen WASM before `-Oz` (`darwin-arm64`): 1,818,487 bytes
-  - SHA-256 `3563d087ec2288358ade5fae58c002832727361a8e6002b4c0af8c435facfa06`
+- Raw wasm-bindgen WASM before `-Oz` (`darwin-arm64`): 1,825,267 bytes
+  - SHA-256 `6a16feb8c2cd27183e50d5436f5f0e42b775606a42ca17e03515368b637157c5`
 - Generated glue: 94,659 bytes
   - SHA-256 `2583d2a30c286f725d46283c8cbdb6245d97a52b492f458c5eefdbfcb01467cb`
+- The Darwin measurements were regenerated with the pinned Rust 1.100.0,
+  wasm-bindgen 0.2.126, and Binaryen 133 toolchain. A second `npm run build`
+  reproduced the raw WASM, production WASM, and glue byte-for-byte. On this
+  host, `npm run qa` passed both Chromium qualifications (72 WASM-host checks
+  and 206 content checks) using Chrome for Testing 161.0.8219.4.
 
 `artifact.lock.json` verifies the digest for the current host. An unknown host
 fails closed until `--write-lock` records its digest. The Linux CI digest is the
@@ -85,7 +88,7 @@ See `PROVENANCE.md` for the complete record and reproducibility note.
 
 Prerequisites:
 
-- Node.js 22 or newer (the qualification run used Node.js 26.13.1)
+- Node.js 22 or newer (the Darwin qualification run used Node.js 26.15.1)
 - Rust toolchain with the `wasm32-unknown-unknown` target
 - `wasm-bindgen-cli` 0.2.126
 - Binaryen `wasm-opt` 133
@@ -332,10 +335,10 @@ serialization can include more fields than the exact editor snapshot.
 
 ## Qualification
 
-`npm run qualify` launches Chrome for Testing 156 through Playwright, loads the
-unpacked qualification extension in a persistent Chromium profile, and drives
-the real MV3 service worker through `chrome.runtime.sendMessage`. It requires
-`npm run build:qualification` first; `npm run qa` performs both.
+`npm run qualify` launches Chrome for Testing 161.0.8219.4 through Playwright,
+loads the unpacked qualification extension in a persistent Chromium profile,
+and drives the real MV3 service worker through `chrome.runtime.sendMessage`. It
+requires `npm run build:qualification` first; `npm run qa` performs both.
 
 The report is written to `.build/qualification/report.json`. The current run
 passes all 72 checks.
