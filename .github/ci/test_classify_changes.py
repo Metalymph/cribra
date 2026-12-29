@@ -164,6 +164,11 @@ class ClassificationTests(unittest.TestCase):
                 self.assertTrue(plan["full_qualification"])
                 self.assertEqual(plan["reasons"], ["unknown_path"])
 
+    def test_nested_manifest_under_standalone_directory_fails_closed(self):
+        plan = self.plan(request(change("bindings/python/unmapped/Cargo.toml")))
+        self.assertTrue(plan["full_qualification"])
+        self.assertEqual(plan["reasons"], ["unknown_path"])
+
     def test_known_manifest_paths_keep_component_and_audit_categories(self):
         cases = (
             (
@@ -180,6 +185,14 @@ class ClassificationTests(unittest.TestCase):
             ),
             (
                 "bindings/python/requirements-build.txt",
+                ["Security audits: Python"],
+            ),
+            (
+                "bindings/python/build-requirements.txt",
+                ["Security audits: Python"],
+            ),
+            (
+                "bindings/python/pyproject.toml",
                 ["Security audits: Python"],
             ),
         )

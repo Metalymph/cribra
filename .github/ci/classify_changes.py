@@ -184,7 +184,12 @@ def _dependency_audit_categories(path):
         _add(categories, "Security audits: Ruby")
     if (
         name == "pyproject.toml"
-        or name in {"Pipfile", "Pipfile.lock", "poetry.lock"}
+        or name in {
+            "Pipfile",
+            "Pipfile.lock",
+            "poetry.lock",
+            "build-requirements.txt",
+        }
         or (name.startswith("requirements") and name.endswith(".txt"))
     ):
         _add(categories, "Security audits: Python")
@@ -193,7 +198,11 @@ def _dependency_audit_categories(path):
 
 
 def _standalone_dependency_path(path):
-    return _is_under(path, "bindings/python")
+    return path in {
+        "bindings/python/requirements-build.txt",
+        "bindings/python/build-requirements.txt",
+        "bindings/python/pyproject.toml",
+    }
 
 
 def _path_categories(path):

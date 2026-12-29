@@ -48,9 +48,11 @@ requests always select the full plan.
 Dependency audit filename matches are supplemental: they are not sufficient to
 establish ownership of an unknown repository path. Known component prefixes
 (such as `website/**`, the `crates/cribra-*` crates, and package directories)
-and explicitly supported standalone paths (currently `bindings/python/**`)
-may add their matching security audit category. Unmapped dependency
-manifests, including both sides of renames, select full qualification.
+and explicitly supported standalone manifests (`bindings/python/requirements-build.txt`,
+`bindings/python/build-requirements.txt`, and `bindings/python/pyproject.toml`)
+may add their matching security audit category. Unmapped dependency manifests,
+including nested manifests under otherwise known directories and both sides of
+renames, select full qualification.
 
 This classifier is not wired into workflows and does not change current job
 execution. Run its focused tests with:
