@@ -99,6 +99,23 @@ class QualificationPlanTests(unittest.TestCase):
     def test_ruleset_required_context_catalog_is_preserved(self):
         self.assertEqual(len(gate.REQUIRED_CONTEXT_JOBS), 14)
 
+    def test_mcp_packaged_catalog_has_only_the_four_active_targets(self):
+        packaged = {
+            job["job"]
+            for job in gate.QUALIFICATION_JOBS["MCP"]
+            if job["job"].startswith("Packaged ")
+        }
+        self.assertEqual(
+            packaged,
+            {
+                "Packaged x86_64-unknown-linux-gnu",
+                "Packaged aarch64-unknown-linux-gnu",
+                "Packaged aarch64-apple-darwin",
+                "Packaged x86_64-pc-windows-msvc",
+            },
+        )
+        self.assertNotIn("Packaged x86_64-apple-darwin", packaged)
+
     def test_category_mapping_is_explicit_and_deterministic(self):
         first = make_plan(
             classification("Security audits: npm", "Native C ABI"), SHA

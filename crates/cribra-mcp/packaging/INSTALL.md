@@ -117,5 +117,5 @@ Qualified macOS ARM64 measurements (DX.1, public 0.1.1 artifact):
 
 The retained memory is process-local and is released when stdin reaches EOF
 and the process exits. These figures are observations from one macOS ARM64
-host, not a cross-platform guarantee. The other four targets were inspected
+host, not a cross-platform guarantee. The other three targets were inspected
 statically and were not independently re-executed in DX.1.

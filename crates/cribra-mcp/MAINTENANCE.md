@@ -8,7 +8,10 @@ record, not a conformance or distribution claim: the M3 verdict remains
 verdict remains **PASS** ([`DISTRIBUTION.md`](DISTRIBUTION.md)).
 
 Everything described here is test-only. No production behavior, exit code,
-wire format, or public API is affected.
+wire format, or public API is affected. References below to the historical
+`macos-15-intel` runner and `x86_64-apple-darwin` target record pre-1.0
+qualification history; the active support policy is Apple Silicon macOS only.
+
 
 ## 1. Transport qualification under CPU contention
 

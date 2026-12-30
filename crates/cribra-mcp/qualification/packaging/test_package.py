@@ -10,8 +10,8 @@ guard the packaging policy that broke earlier releases:
 * CLI verification commands must use the installed executable path, not the
   current working directory;
 * extraction and checksum commands must match the target platform;
-* the macOS ARM64 ad-hoc signature and x86_64 unsigned artifact must stay
-  distinct;
+* the macOS ARM64 ad-hoc signature note must stay accurate and macOS Intel
+  targets must be rejected;
 * Gatekeeper and SmartScreen text must not present bypasses;
 * the documented GLIBC floor must be the measured 2.34.
 
@@ -75,7 +75,7 @@ class InstallDocumentTests(unittest.TestCase):
         )
 
     def test_platform_specific_extraction_and_checksum_commands(self) -> None:
-        for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
+        for target in ("aarch64-apple-darwin",):
             text = render(target)
             self.assertIn("tar -xzf cribra-mcp-0.1.1-", text)
             self.assertIn("shasum -a 256 -c", text)
@@ -144,18 +144,30 @@ class InstallDocumentTests(unittest.TestCase):
         self.assertIn("ad-hoc signed", arm)
         self.assertIn("not notarized", arm)
 
-        intel = render("x86_64-apple-darwin")
-        self.assertIn("unsigned", intel)
-        self.assertIn("not notarized", intel)
-
         for target in package.TARGETS:
             text = render(target)
             self.assertNotIn("xattr", text)
             self.assertNotIn("Run anyway", text)
-            if target.startswith(("aarch64-apple-darwin", "x86_64-apple-darwin")):
+            if target == "aarch64-apple-darwin":
                 self.assertIn("no Gatekeeper bypass", text)
             if target == "x86_64-pc-windows-msvc":
                 self.assertIn("no SmartScreen bypass", text)
+
+    def test_unsupported_macos_intel_target_is_rejected(self) -> None:
+        self.assertEqual(
+            set(package.TARGETS),
+            {
+                "aarch64-apple-darwin",
+                "x86_64-unknown-linux-gnu",
+                "aarch64-unknown-linux-gnu",
+                "x86_64-pc-windows-msvc",
+            },
+        )
+        self.assertNotIn("x86_64-apple-darwin", package.TARGETS)
+        with self.assertRaises(SystemExit):
+            render("x86_64-apple-darwin")
+        with self.assertRaises(SystemExit):
+            package.platform_note("x86_64-apple-darwin")
 
     def test_linux_symbol_floor_is_two_thirty_four(self) -> None:
         for target in ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"):

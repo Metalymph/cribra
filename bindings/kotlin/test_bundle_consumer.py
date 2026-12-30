@@ -68,5 +68,26 @@ class ClasspathTests(unittest.TestCase):
                     self.assertFalse(run.call_args.kwargs["shell"])
 
 
+class HostSpecTests(unittest.TestCase):
+    def test_macos_arm64_host_is_supported(self):
+        with mock.patch.object(consumer.sys, "platform", "darwin"), \
+             mock.patch.object(consumer.platform, "machine", return_value="arm64"):
+            self.assertEqual(
+                consumer.host_spec(),
+                {
+                    "os": "macos",
+                    "arch": "aarch64",
+                    "platform": "macos-arm64",
+                    "nativeLibrary": "libcribra_uniffi.dylib",
+                },
+            )
+
+    def test_macos_intel_host_is_rejected(self):
+        with mock.patch.object(consumer.sys, "platform", "darwin"), \
+             mock.patch.object(consumer.platform, "machine", return_value="x86_64"):
+            with self.assertRaises(SystemExit):
+                consumer.host_spec()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

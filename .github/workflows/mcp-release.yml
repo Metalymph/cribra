@@ -190,9 +190,6 @@ jobs:
           - os: macos-latest
             target: aarch64-apple-darwin
             binary: cribra-mcp
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-            binary: cribra-mcp
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             binary: cribra-mcp.exe
@@ -258,7 +255,7 @@ jobs:
             --dir target/mcp-dist --expected-version "$version"
 
       # Upload only the archive, never the per-target checksum manifest: all
-      # five jobs would otherwise collide on the identical file name during
+      # four jobs would otherwise collide on the identical file name during
       # assembly. The single release manifest is generated after the merge.
       - name: Upload package
         uses: actions/upload-artifact@v7
@@ -314,12 +311,12 @@ jobs:
 
           shopt -s nullglob
           archives=(cribra-mcp-*.tar.gz cribra-mcp-*.zip)
-          test "${#archives[@]}" -eq 5
+          test "${#archives[@]}" -eq 4
 
           cd - >/dev/null
           python crates/cribra-mcp/packaging/package.py checksums --outdir target/mcp-dist
 
-      - name: Verify all five archives without executing them
+      - name: Verify all four archives without executing them
         shell: bash
         run: |
           set -euo pipefail

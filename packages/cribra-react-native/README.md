@@ -489,7 +489,7 @@ Prerequisites:
 Build the native Rust static libraries (outputs are gitignored):
 
 ```sh
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android
 cargo install cargo-ndk --version 4.1.2
 
@@ -519,8 +519,10 @@ printf 'sdk.dir=%s\n' "$HOME/Library/Android/sdk" > local.properties
 ./gradlew assembleDebug
 ```
 
-The Android build deliberately keeps React Native's default four ABIs
-(`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`). The qualification record
+The iOS build produces ARM64 device and ARM64 simulator slices only; Intel
+simulator slices are unsupported and not built. The Android build deliberately
+keeps React Native's default four ABIs (`armeabi-v7a`, `arm64-v8a`, `x86`,
+`x86_64`). The qualification record
 exercised only `arm64-v8a` on an emulator; the other three are build-only.
 
 Generated binaries, Codegen output, Pods, Gradle intermediates, the APK, and the

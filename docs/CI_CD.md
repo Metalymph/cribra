@@ -114,8 +114,10 @@ Dependabot checks Cargo and GitHub Actions dependencies weekly.
 ### MCP
 
 `cribra-mcp` has its own workflows, independent of the Core, WASM, TypeScript,
-and UniFFI pipelines. Version 0.1.1 is published as a five-target native stdio
-distribution; see
+and UniFFI pipelines. The active native stdio distribution policy has four
+targets: Apple Silicon macOS, Linux x86_64 and ARM64, and Windows x86_64. The
+historical 0.1.1 release published five archives, including a macOS Intel
+archive that is no longer built or released. See
 [`crates/cribra-mcp/DISTRIBUTION.md`](../crates/cribra-mcp/DISTRIBUTION.md).
 
 `.github/workflows/mcp.yml` runs on pushes to `main`, pull requests, and manual
@@ -126,20 +128,20 @@ dispatch:
   release build that is packaged, checksummed, and smoke-tested from the
   extracted archive;
 - **msrv** (`ubuntu-latest`, Rust `1.97.0`): all MCP tests;
-- **packaged**: a five-target matrix (`ubuntu-latest`, `ubuntu-24.04-arm`,
-  `macos-latest`, `macos-15-intel`, `windows-latest`) that runs the full MCP
-  test suite natively, then builds, packages, checksums, and runs the extracted
-  binary against six packaged scenarios on its own runner. The Windows leg
-  therefore executes the bounded-writer deadline and `BrokenPipe` tests rather
-  than only compiling them.
+- **packaged**: a four-target matrix (`ubuntu-latest`, `ubuntu-24.04-arm`,
+  `macos-latest`, `windows-latest`) that runs the full MCP test suite natively,
+  then builds, packages, checksums, and runs the extracted binary against six
+  packaged scenarios on its own runner. The Windows leg therefore executes the
+  bounded-writer deadline and `BrokenPipe` tests rather than only compiling
+  them. macOS Intel is not in the active matrix.
 
 `.github/workflows/mcp-release.yml` is the only MCP release path, and it is
 opt-in:
 
-- a pushed `cribra-mcp-v*` tag runs validation, five-target build, assembly, and
-  verification, with no write permission and no release creation. Each build
-  leg checks out the tag, runs the full MCP test suite natively, asserts the
-  archive carries the tag version and matrix target, and uploads only the
+- a pushed `cribra-mcp-v*` tag runs validation, four-target build, assembly,
+  and verification, with no write permission and no release creation. Each
+  build leg checks out the tag, runs the full MCP test suite natively, asserts
+  the archive carries the tag version and matrix target, and uploads only the
   archive;
 - `workflow_dispatch` from the tag ref defaults to `readiness`, which repeats
   the whole dry run without mutating anything;
@@ -166,8 +168,9 @@ just mcp-release-readiness
 
 #### Known intermittent test
 
-`closed_stdout_mid_response_terminates_cleanly` in
-`crates/cribra-mcp/tests/transport_races.rs` failed once on the
+Historical note (when the five-target matrix included the now-unsupported
+macOS Intel target): `closed_stdout_mid_response_terminates_cleanly` in
+`crates/cribra-mcp/tests/transport_races.rs` failed once on the historical
 `x86_64-apple-darwin` packaged leg during PR #107 (2026-11-17). The process
 exited `3` (sustained backpressure) instead of the expected clean shutdown after
 a mid-response disconnect. The same test passed on the immediate re-run and on

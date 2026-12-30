@@ -39,7 +39,7 @@ focuses on independently versioned integrations and developer experience; see
 | `cribra` **v0.7.0** | Released | Incremental performance, configurable profiles and integration quality |
 | `cribra` **v0.7.1** | Released | htpasswd CRLF detection fix |
 | `cribra` **v0.7.2** | Latest Core GitHub release; crates.io verified | P0.7 adapter conformance, binding alignment and qualification |
-| `cribra-mcp` **v0.1.1** | **Published — five native targets** | Native MCP stdio tool integration; M3 PARTIAL PASS, M4 distribution PASS |
+| `cribra-mcp` **v0.1.1** | **Published — historical five-archive release; active policy four targets** | Native MCP stdio tool integration; M3 PARTIAL PASS, M4 distribution PASS |
 
 Core release-line numbering does not force synchronized CLI, C, WASM, or
 language-binding versions. Adapter parity applies to each adapter's documented,
@@ -60,9 +60,11 @@ remain outside the engine. Existing Linux support and the public
 interoperability contracts are preserved.
 
 The native Rust MCP server is no longer planned work: `cribra-mcp` 0.1.1 is
-published as a tool integration over local stdio, with five qualified native
-targets, a single `SHA256SUMS` manifest, an M3 conformance verdict of
-**PARTIAL PASS**, and an M4 distribution result of **PASS**. MCP is a tool
+published as a tool integration over local stdio. The historical 0.1.1 release
+published five native archives including a now-unsupported macOS Intel archive;
+the active support policy covers four targets without macOS Intel, with a single
+`SHA256SUMS` manifest, an M3 conformance verdict of **PARTIAL PASS**, and an M4
+distribution result of **PASS**. MCP is a tool
 integration, not a language binding. See the
 [MCP distribution record](crates/cribra-mcp/DISTRIBUTION.md).
 

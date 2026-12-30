@@ -43,7 +43,6 @@ EPOCH = 315532800
 
 TARGETS = {
     "aarch64-apple-darwin": ("macho", "arm64"),
-    "x86_64-apple-darwin": ("macho", "x86_64"),
     "x86_64-unknown-linux-gnu": ("elf", "x86_64"),
     "aarch64-unknown-linux-gnu": ("elf", "aarch64"),
     "x86_64-pc-windows-msvc": ("pe", "x86_64"),
@@ -58,15 +57,6 @@ PLATFORM_NOTES = {
         "quarantine-removal command and no Gatekeeper bypass; verify the SHA-256 "
         "digest and do not install the artifact if your policy requires a "
         "notarized binary."
-    ),
-    "darwin-x86_64": (
-        "macOS x86_64 note: this executable is **unsigned** and **not "
-        "notarized**; unlike the ARM64 artifact it has no ad-hoc signature. "
-        "Gatekeeper may refuse to launch a browser-downloaded copy because no "
-        "Developer ID signature or notarization ticket is present. This release "
-        "provides no quarantine-removal command and no Gatekeeper bypass; verify "
-        "the SHA-256 digest and do not install the artifact if your policy "
-        "requires a signed or notarized binary."
     ),
     "linux": (
         "Linux note: both published Linux archives were inspected statically "
@@ -89,8 +79,9 @@ PLATFORM_NOTES = {
 def platform_note(target: str) -> str:
     platform = platform_of(target)
     if platform == "darwin":
-        architecture = "aarch64" if target.startswith("aarch64-") else "x86_64"
-        return PLATFORM_NOTES[f"darwin-{architecture}"]
+        if target != "aarch64-apple-darwin":
+            fail(f"unsupported macOS target {target}; only Apple Silicon is supported")
+        return PLATFORM_NOTES["darwin-aarch64"]
     return PLATFORM_NOTES[platform]
 
 
@@ -298,6 +289,8 @@ def install_host_config(text: str) -> dict:
 
 
 def render_install(version: str, target: str, archive: str) -> str:
+    if target not in TARGETS:
+        fail(f"unsupported target {target}; expected one of {', '.join(TARGETS)}")
     binary = binary_name(target)
     replacements = {
         "{{version}}": version,
@@ -488,8 +481,6 @@ def verify_archive(archive: Path, expected_version: str | None = None) -> dict:
             fail(f"{name}: INSTALL.md does not state that the binary is not notarized")
         if target == "aarch64-apple-darwin" and "ad-hoc signed" not in install_text:
             fail(f"{name}: INSTALL.md does not describe the ARM64 ad-hoc signature")
-        if target == "x86_64-apple-darwin" and "unsigned" not in install_text:
-            fail(f"{name}: INSTALL.md does not describe the x86_64 unsigned artifact")
     elif platform == "linux":
         for required in ("GLIBC_2.34", "readelf --version-info"):
             if required not in install_text:

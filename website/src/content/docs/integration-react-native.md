@@ -65,7 +65,7 @@ Build the native Rust static libraries before installing pods or building the
 Android app. The generated binaries are gitignored build products:
 
 ```sh
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android
 cargo install cargo-ndk --version 4.1.2
 
@@ -97,7 +97,9 @@ do not infer support for every version inside the declared range.
 ### iOS and Android native integration
 
 On iOS the podspec compiles `ios/**`, `cpp/**` and the vendored C header, and
-links the locally built `ios/CribraCAPI.xcframework`. On Android the package
+links the locally built `ios/CribraCAPI.xcframework`. The iOS build produces
+ARM64 device and ARM64 simulator slices only; Intel simulator slices are
+unsupported. On Android the package
 links the C ABI static libraries under
 `android/src/main/cpp/prebuilt/` through CMake. React Native's default four ABIs
 (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`) remain enabled. Qualification

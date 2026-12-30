@@ -56,7 +56,6 @@ PROBE_RULE = "custom.smoke_probe"
 
 TARGETS = {
     "aarch64-apple-darwin": ("macho", "arm64"),
-    "x86_64-apple-darwin": ("macho", "x86_64"),
     "x86_64-unknown-linux-gnu": ("elf", "x86_64"),
     "aarch64-unknown-linux-gnu": ("elf", "aarch64"),
     "x86_64-pc-windows-msvc": ("pe", "x86_64"),
@@ -159,7 +158,7 @@ def enforce_distribution(
 ) -> None:
     """Applies the requested distribution policy.
 
-    `--require-all` is the only flag that demands the full five-target set.
+    `--require-all` is the only flag that demands the full four-target set.
     `--expected-version` validates the supplied archives without implying
     completeness, so it can qualify one target at a time.
     """
@@ -492,7 +491,12 @@ def host_target() -> str | None:
     system = platform.system()
     machine = platform.machine().lower()
     if system == "Darwin":
-        return "aarch64-apple-darwin" if machine == "arm64" else "x86_64-apple-darwin"
+        if machine not in ("arm64", "aarch64"):
+            fail(
+                f"unsupported macOS host architecture: {platform.machine()} "
+                "(expected arm64; macOS Intel is unsupported)"
+            )
+        return "aarch64-apple-darwin"
     if system == "Linux":
         return (
             "aarch64-unknown-linux-gnu"

@@ -93,7 +93,7 @@ mcp-package outdir="target/mcp-dist":
 # Extract the packaged archive into a clean temporary directory and qualify the
 # extracted binary as a real MCP stdio server. Uses the same per-target
 # invocation as mcp-release.yml: --expected-version validates the one supplied
-# archive without requiring the other four targets.
+# archive without requiring the other three active targets.
 mcp-package-smoke outdir="target/mcp-dist":
     #!/usr/bin/env sh
     set -eu
