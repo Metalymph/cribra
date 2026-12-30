@@ -3,8 +3,11 @@
 ## Status
 
 **HOLD: do not activate selective job routing yet.** The classifier merged by
-PR #159 is the only change classifier and remains fail-closed. It is not
-connected to workflows by this document.
+PR #159 is the only change classifier and remains fail-closed. A non-required
+`Qualification shadow` workflow is manually dispatched on main.
+It invokes the classifier once from the trusted revision, constructs the
+qualification plan, and reads existing workflow/job results.
+Existing qualification workflows continue to run unchanged.
 
 The active `PR on main` ruleset (`21052746`) strictly requires these 14
 status contexts:
@@ -33,9 +36,40 @@ intentionally unnecessary, misconfigured, cancelled, or never scheduled.
 Activating path routing before replacing this contract could leave PRs blocked
 or, worse, allow an incomplete qualification plan to appear green.
 
-This PR does not edit the ruleset, branch protection, workflow triggers, or
-qualification behavior. No runner-minute savings are claimed for this staged
-documentation: the estimated savings in this PR are **0 runner-minutes**.
+The shadow workflow checks that the workflow file at the PR head is byte-for-
+byte the same Git blob as at the PR base before trusting results, binds each
+workflow to its repository workflow ID, then requires the exact PR-head SHA,
+workflow path/name, run ID and latest run attempt. It reads workflow/job
+records using the read-only Actions API and runs no PR code. Unknown
+qualifications fall back to full; missing, ambiguous, stale, skipped,
+cancelled, failed, or mismatched required jobs fail the shadow report.
+
+**Hosted integration blocker:** The manual shadow workflow must first exist
+on the default branch. After merge, dispatch it on main with the number
+of an open pull request targeting main. The trusted revision must match
+the PR base SHA.
+
+The shadow workflow uses read-only permissions, executes no PR code,
+and performs no polling. It verifies the PR snapshot around file
+acquisition and after evidence collection, and rechecks workflow run
+identity and attempt after job acquisition.
+
+These checks reduce snapshot races but do not provide an atomic GitHub
+API transaction. Shadow results are observational and must not replace
+required checks.
+
+Local qualification covers the classifier, aggregation, REST adapter,
+and snapshot consistency guards. Hosted integration remains pending.
+
+The explicit category-to-job mapping lives in
+`.github/ci/qualification_gate.py`. React Native currently has no existing
+workflow job to map, so the shadow report marks it as an unresolved coverage
+gap rather than success. This includes full plans; successful aggregation
+cannot hide the missing qualification surface.
+
+This PR does not edit the ruleset or required contexts. Existing qualification
+workflow triggers and execution remain unchanged. No runner-minute savings
+are claimed before selective routing is activated.
 
 ## Required staged migration
 
@@ -43,12 +77,11 @@ documentation: the estimated savings in this PR are **0 runner-minutes**.
    GitHub Actions integration identity unchanged. Do not add workflow-level
    path filters to required workflows. Inventory every producer and document
    which classifier categories make each context required.
-2. **Add a non-routing orchestration stage.** A trusted `pull_request`
-   workflow reads the event's changed-file metadata, constructs the exact
-   classifier input, invokes `.github/ci/classify_changes.py` once, and
-   publishes one immutable plan for all consumers. Never execute PR code in a
-   privileged context. Unsupported events, incomplete pagination/diffs,
-   malformed paths, classifier errors, and unknown paths select the full plan.
+2. **Resolve remaining category coverage.** Add a real React Native
+   qualification workflow for the documented typecheck, ABI, host lifecycle,
+   and installed-consumer commands, then add its exact workflow/job identity to
+   the mapping and tests. The shadow gate intentionally fails plans with this
+   unresolved category.
 3. **Shadow-validate the plan.** Keep existing workflows fully active while
    comparing planned qualifications against actual results. Cover the
    regression matrix below and verify releases, tags, scheduled security runs,
@@ -106,6 +139,7 @@ Before any routing is activated, add orchestration tests for:
 * Shared Rust lockfiles, React Native changes, and Swift/C ABI changes.
 * Unknown paths/manifests and renames across qualification components.
 * Invalid, incomplete, unsupported, or ambiguous classification input.
+* Changed workflow definitions are rejected as untrusted evidence.
 * Missing, skipped, cancelled, failed, and successful required jobs.
 * Release, tag, scheduled-security, and manual full-qualification events.
 

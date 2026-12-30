@@ -54,12 +54,17 @@ may add their matching security audit category. Unmapped dependency manifests,
 including nested manifests under otherwise known directories and both sides of
 renames, select full qualification.
 
-This classifier is not wired into workflows and does not change current job
-execution. Path-aware workflow activation is held until the required-check
-contract can be migrated safely; see
-[PATH_AWARE_CI_MIGRATION.md](PATH_AWARE_CI_MIGRATION.md). Run its focused tests
-with:
+The non-required
+[Qualification shadow](../workflows/qualification-shadow.yml) workflow is manually dispatched on main with an open PR number.
+It runs this classifier from the trusted revision and compares its plan
+with existing GitHub Actions workflow/job results. It does not skip, trigger, or change any
+qualification job. Its implementation and result contract are in
+`qualification_gate.py`; run its focused tests with:
 
 ```sh
 python3 -m unittest discover -s .github/ci -p 'test_*.py'
 ```
+
+Path-aware job selection remains disabled until the required-check contract
+can be migrated safely; see
+[PATH_AWARE_CI_MIGRATION.md](PATH_AWARE_CI_MIGRATION.md).

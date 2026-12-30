@@ -1,0 +1,100 @@
+name: Qualification shadow
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Pull request number
+        required: true
+        type: number
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: qualification-shadow-${{ inputs.pull_request }}
+  cancel-in-progress: true
+
+jobs:
+  shadow:
+    if: github.ref == 'refs/heads/main'
+    name: Shadow qualification plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout trusted revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Resolve pull request snapshot
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull_request }}
+          TRUSTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            > "$RUNNER_TEMP/pull-request.json"
+
+          python3 -c '
+          import json, os, re
+          from pathlib import Path
+
+          pr = json.loads(
+              (Path(os.environ["RUNNER_TEMP"]) /
+               "pull-request.json").read_text()
+          )
+
+          if pr["state"] != "open":
+              raise SystemExit("PR is not open")
+          if pr["base"]["ref"] != "main":
+              raise SystemExit("Unsupported base branch")
+          if pr["base"]["repo"]["full_name"] != os.environ["GITHUB_REPOSITORY"]:
+              raise SystemExit("Unexpected base repository")
+          if pr["base"]["sha"] != os.environ["TRUSTED_SHA"]:
+              raise SystemExit("Trusted revision differs from PR base")
+
+          values = {
+              "PULL_REQUEST_NUMBER": str(pr["number"]),
+              "CHANGED_FILES": str(pr["changed_files"]),
+              "EXPECTED_SHA": pr["head"]["sha"],
+              "BASE_SHA": pr["base"]["sha"],
+          }
+
+          for key in ("EXPECTED_SHA", "BASE_SHA"):
+              if not re.fullmatch(r"[0-9a-f]{40}", values[key]):
+                  raise SystemExit("Invalid commit SHA")
+
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              for key, value in values.items():
+                  out.write(f"{key}={value}\n")
+          '
+
+      - name: Classify and aggregate existing qualification results
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status=0
+          python3 .github/ci/qualification_gate.py shadow \
+            > qualification-shadow.json || status=$?
+          cat qualification-shadow.json
+          exit "$status"
+
+      - name: Upload shadow report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: qualification-shadow-${{ github.run_id }}
+          path: qualification-shadow.json
+          if-no-files-found: warn
+          retention-days: 7
