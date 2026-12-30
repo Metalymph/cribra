@@ -14,7 +14,7 @@ order: 26
 | --- | --- | --- |
 | Rust `cribra` | 0.7.2; MSRV Rust 1.97 | Core 0.7.2 published on crates.io. |
 | CLI `cribra-cli` | 0.4.4 | Source build and `cargo install --path crates/cribra-cli` from a checkout; crates.io returned 404 at this audit, so there is no `cargo install cribra-cli` registry path. Core publication does not establish CLI publication. |
-| MCP `cribra-mcp` | 0.1.1; five native targets; stdio only | Published [`cribra-mcp-v0.1.1`](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1) with five archives and one `SHA256SUMS` manifest. M3 conformance **PARTIAL PASS**; M4 distribution **PASS**. Tool integration, not a language binding. |
+| MCP `cribra-mcp` | 0.1.1; four active native targets; stdio only | Published [`cribra-mcp-v0.1.1`](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1) historical release with five archives and one `SHA256SUMS` manifest, including an `x86_64-apple-darwin` archive no longer supported; active policy is four targets without macOS Intel. M3 conformance **PARTIAL PASS**; M4 distribution **PASS**. Tool integration, not a language binding. |
 | C ABI `cribra-capi` | 0.3.0 | Source-built native libraries and checked-in header; `publish = false`. |
 | WASM `cribra-wasm` | 0.4.7 | Published 0.4.7 uses Core `^0.6`; workspace source uses Core `^0.7`. |
 | Shared UniFFI adapter | 0.1.0 | Generator/adapter, `publish = false`. |
@@ -38,7 +38,7 @@ result is implementation or qualification evidence.
 | crates.io `cribra-capi` / `cribra-uniffi` | `404`; crates do not exist |
 | npm `@metalymph/cribra` | `404 Not found` |
 | npm `@metalymph/cribra-react-native` | `404 Not found` |
-| GitHub `cribra-mcp-v0.1.1` | Published release; five archives plus `SHA256SUMS` |
+| GitHub `cribra-mcp-v0.1.1` | Published historical release; five archives plus `SHA256SUMS` (active policy: four targets) |
 
 The MCP server is distributed as a GitHub release, not as a Cargo or npm
 package. Install the CLI with `cargo install --path crates/cribra-cli` from a

@@ -303,11 +303,13 @@ CLI output is metadata-only. Matched secret values are not printed.
 binding. It exposes the engine to MCP tool hosts such as Claude Desktop,
 Claude Code and Codex through two tools, `cribra_scan` and `cribra_transform`.
 
-Download the archive for one of the five qualified native targets from the
-[`cribra-mcp-v0.1.1` release](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1),
-verify that archive's entry in the shared `SHA256SUMS` manifest (the manifest
-covers all five archives), and use the absolute path to the extracted
-executable in the host configuration:
+Download the archive for one of the four actively supported native targets from
+the [`cribra-mcp-v0.1.1` release](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1),
+verify that archive's entry in the shared `SHA256SUMS` manifest (the historical
+0.1.1 manifest covers its five published archives; active releases use four),
+and use the absolute path to the extracted executable in the host
+configuration. The historical 0.1.1 `x86_64-apple-darwin` archive is no longer
+supported; macOS Intel is not built or released:
 
 ```text
 ./cribra-mcp-0.1.1-<target>/cribra-mcp --version
@@ -634,9 +636,11 @@ applications use the native package.
 The native Rust [`cribra-mcp` 0.1.1](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1)
 server is a published **tool integration**, not a language binding. It speaks
 MCP over local stdio and exposes `cribra_scan` and `cribra_transform` to hosts
-such as Claude Desktop, Claude Code and Codex. Five native targets are
-qualified and published; the M3 conformance verdict remains **PARTIAL PASS**
-and the M4 distribution result is **PASS**. See the
+such as Claude Desktop, Claude Code and Codex. Four native targets are
+actively supported (Apple Silicon macOS, Linux x86_64/ARM64, Windows x86_64);
+the historical 0.1.1 release also published a now-unsupported
+`x86_64-apple-darwin` archive. The M3 conformance verdict remains **PARTIAL
+PASS** and the M4 distribution result is **PASS**. See the
 [MCP integration guide](https://cribra.pages.dev/docs/integration-mcp/) and the
 [MCP distribution record](crates/cribra-mcp/DISTRIBUTION.md).
 
@@ -691,7 +695,8 @@ packaging and publication status is documented separately in
 
 The native MCP server
 [`cribra-mcp` 0.1.1](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1)
-is published as five native archives with a single `SHA256SUMS` manifest. Its M3
+was published as five native archives with a single `SHA256SUMS` manifest; the
+active support policy is now four targets without macOS Intel. Its M3
 conformance verdict is **PARTIAL PASS**; its M4 distribution result is **PASS**
 and does not upgrade that verdict.
 

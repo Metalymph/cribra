@@ -588,25 +588,32 @@ M2 is complete when all of the following are true:
 
 ## Platform support
 
-M4 supports native stdio transports on macOS, Linux, and Windows:
+M4 supports native stdio transports on Apple Silicon macOS, Linux, and Windows:
 
-- `aarch64-apple-darwin`, `x86_64-apple-darwin`;
+- `aarch64-apple-darwin`;
 - `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`;
 - `x86_64-pc-windows-msvc`.
+
+The active support policy covers exactly these four targets. The historical
+`cribra-mcp-v0.1.1` release also published an `x86_64-apple-darwin` archive;
+macOS Intel is unsupported and is no longer built or released.
 
 Unix targets use nonblocking `poll`-based writes; Windows uses the bounded
 writer thread described above. Both platforms share stdin decoding, protocol
 handling, limits, and exit-code semantics. Releases are native builds on native
 runners; see [`DISTRIBUTION.md`](DISTRIBUTION.md) for the install, host
-configuration, checksum, and release-process record. `aarch64-pc-windows-msvc`
-and musl targets are not produced.
+configuration, checksum, and release-process record. `aarch64-pc-windows-msvc`,
+`x86_64-apple-darwin`, and musl targets are not produced under the active
+policy.
 
 ## Distribution
 
-Prebuilt archives for the five supported targets, one `SHA256SUMS` manifest,
+Prebuilt archives for the four supported targets, one `SHA256SUMS` manifest,
 install instructions, and host configuration (Claude Desktop, Claude Code,
 Codex CLI, Codex Desktop status, OpenCode, Copilot design-only, and generic
-stdio hosts) are documented in [`DISTRIBUTION.md`](DISTRIBUTION.md).
+stdio hosts) are documented in [`DISTRIBUTION.md`](DISTRIBUTION.md). The
+historical `cribra-mcp-v0.1.1` release published five archives, including an
+`x86_64-apple-darwin` archive that is no longer supported.
 
 The consolidated DX.1–DX.5 evidence and the **PARTIAL PASS** developer
 experience verdict are in

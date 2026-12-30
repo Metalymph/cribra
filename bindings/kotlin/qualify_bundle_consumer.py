@@ -109,18 +109,12 @@ def host_spec() -> dict[str, str]:
     machine = platform.machine().lower()
 
     if sys.platform == "darwin":
-        if machine in ("arm64", "aarch64"):
-            arch = "aarch64"
-            platform_name = "macos-arm64"
-        elif machine in ("x86_64", "amd64"):
-            arch = "x86_64"
-            platform_name = "macos-x86_64"
-        else:
-            fail(f"unsupported macOS architecture: {platform.machine()}")
+        if machine not in ("arm64", "aarch64"):
+            fail(f"unsupported macOS architecture: {platform.machine()} (expected arm64)")
         return {
             "os": "macos",
-            "arch": arch,
-            "platform": platform_name,
+            "arch": "aarch64",
+            "platform": "macos-arm64",
             "nativeLibrary": "libcribra_uniffi.dylib",
         }
 

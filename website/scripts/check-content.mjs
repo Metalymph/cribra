@@ -699,9 +699,8 @@ function checkMcpDocsStatus(docsById) {
   const required = [
     [/cribra-mcp`? 0\.1\.1/, 'MCP guide must record published version 0.1.1'],
     [/cribra-mcp-v0\.1\.1/, 'MCP guide must link the cribra-mcp-v0.1.1 release'],
-    [/five qualified native targets/i, 'MCP guide must record five native targets'],
+    [/four qualified native targets/i, 'MCP guide must record four active native targets'],
     [/aarch64-apple-darwin/, 'MCP guide must list the aarch64 Apple target'],
-    [/x86_64-apple-darwin/, 'MCP guide must list the x86_64 Apple target'],
     [/x86_64-unknown-linux-gnu/, 'MCP guide must list the x86_64 Linux target'],
     [/aarch64-unknown-linux-gnu/, 'MCP guide must list the aarch64 Linux target'],
     [/x86_64-pc-windows-msvc/, 'MCP guide must list the Windows target'],
@@ -796,6 +795,14 @@ function checkMcpDocsStatus(docsById) {
   assert(
     !/GLIBC_2\.35/.test(mcp.contents),
     'MCP guide must use the measured GLIBC_2.34 floor, not 2.35',
+  );
+  assert(
+    !/\|\s*`x86_64-apple-darwin`\s*\|/.test(mcp.contents),
+    'MCP guide must not list x86_64 Apple as an active target',
+  );
+  assert(
+    /macOS Intel is unsupported/i.test(mcp.contents),
+    'MCP guide must state that macOS Intel is unsupported',
   );
 }
 

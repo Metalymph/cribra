@@ -27,19 +27,16 @@ build_ios() {
     --package cribra-capi \
     --release \
     --target aarch64-apple-ios-sim
-  cargo build \
-    --manifest-path "${REPO_ROOT}/Cargo.toml" \
-    --package cribra-capi \
-    --release \
-    --target x86_64-apple-ios
 
   mkdir -p "${BUILD_DIR}/ios/device" "${BUILD_DIR}/ios/simulator"
   cp "${TARGET_DIR}/aarch64-apple-ios/release/libcribra_capi.a" \
     "${BUILD_DIR}/ios/device/libcribra_capi.a"
-  lipo -create \
-    "${TARGET_DIR}/aarch64-apple-ios-sim/release/libcribra_capi.a" \
-    "${TARGET_DIR}/x86_64-apple-ios/release/libcribra_capi.a" \
-    -output "${BUILD_DIR}/ios/simulator/libcribra_capi.a"
+  cp "${TARGET_DIR}/aarch64-apple-ios-sim/release/libcribra_capi.a" \
+    "${BUILD_DIR}/ios/simulator/libcribra_capi.a"
+
+  # Keep only ARM64 device and ARM64 simulator slices.
+  test "$(lipo -archs "${BUILD_DIR}/ios/device/libcribra_capi.a")" = "arm64"
+  test "$(lipo -archs "${BUILD_DIR}/ios/simulator/libcribra_capi.a")" = "arm64"
 
   rm -rf "${IOS_XCFRAMEWORK}"
   xcodebuild -create-xcframework \

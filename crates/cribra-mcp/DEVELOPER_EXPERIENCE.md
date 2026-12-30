@@ -96,7 +96,9 @@ Qualified:
 - no network listener, filesystem discovery, configuration file, or persistent
   state was observed.
 
-Static inspection covered all five archives and all five `SHA256SUMS` entries:
+This section preserves the historical 0.1.1 five-archive evidence, including
+the now-unsupported `x86_64-apple-darwin` archive. Static inspection covered all
+five archives and all five `SHA256SUMS` entries:
 
 | Target | Archive format | Executable format | Runtime in DX.1 |
 | --- | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 Covers the policy split that broke the 0.1.0 release qualification: a
 per-target build passes `--expected-version` for a single archive, so that flag
-must not imply the full five-target set. Only `--require-all` may demand
+must not imply the full four-target set. Only `--require-all` may demand
 completeness.
 
 Run from the repository root:
@@ -14,6 +14,7 @@ Run from the repository root:
 import contextlib
 import io
 import unittest
+from unittest import mock
 
 import smoke
 
@@ -54,6 +55,33 @@ class ExpectedVersionTest(unittest.TestCase):
 
 
 class RequireAllTest(unittest.TestCase):
+    def test_supported_targets_are_the_four_active_targets(self):
+        self.assertEqual(
+            set(smoke.TARGETS),
+            {
+                "aarch64-apple-darwin",
+                "x86_64-unknown-linux-gnu",
+                "aarch64-unknown-linux-gnu",
+                "x86_64-pc-windows-msvc",
+            },
+        )
+
+    def test_intel_macos_target_is_rejected(self):
+        self.assertNotIn("x86_64-apple-darwin", smoke.TARGETS)
+        with self.assertRaises(SystemExit):
+            enforce([archive("x86_64-apple-darwin")])
+        with self.assertRaises(SystemExit):
+            enforce(all_archives() + [archive("x86_64-apple-darwin")], require_all=True)
+
+    def test_host_target_rejects_intel_macos_host(self):
+        with mock.patch.object(smoke.platform, "system", return_value="Darwin"), \
+             mock.patch.object(smoke.platform, "machine", return_value="x86_64"):
+            with self.assertRaises(SystemExit):
+                smoke.host_target()
+        with mock.patch.object(smoke.platform, "system", return_value="Darwin"), \
+             mock.patch.object(smoke.platform, "machine", return_value="arm64"):
+            self.assertEqual(smoke.host_target(), "aarch64-apple-darwin")
+
     def test_missing_target_passes_without_require_all(self):
         names = all_archives()[:-1]
         enforce(names)

@@ -9,9 +9,13 @@ The M3 conformance verdict is unchanged: **PARTIAL PASS**. See
 [`CONFORMANCE.md`](CONFORMANCE.md). Distribution readiness does not upgrade,
 replace, or re-certify that verdict.
 
-The M4 distribution verdict is **PASS**. The `cribra-mcp-v0.1.1` release
-published five native archives and one `SHA256SUMS` manifest; each archive was
-packaged and smoke-qualified on its own native runner before publication.
+The M4 distribution verdict is **PASS**. The historical `cribra-mcp-v0.1.1`
+release published five native archives and one `SHA256SUMS` manifest; each
+archive was packaged and smoke-qualified on its own native runner before
+publication. The active support policy is now Apple Silicon only: macOS Intel
+(`x86_64-apple-darwin`) is unsupported and is no longer built or released, so
+active releases contain four archives. The historical 0.1.1 evidence and
+qualification results below are preserved as recorded.
 
 Developer-experience qualification (DX.1–DX.5) is recorded separately in
 [`DEVELOPER_EXPERIENCE.md`](DEVELOPER_EXPERIENCE.md). The overall DX verdict is
@@ -32,28 +36,35 @@ re-certify the M3 or M4 verdicts.
   other than the documented backpressure timeout override;
 - no telemetry, auto-update, keyed operation, or persistent storage.
 
-The executable is published from one opt-in release workflow as five archives
-and one checksum manifest.
+The executable is published from one opt-in release workflow as four archives
+and one checksum manifest under the active support policy. The historical
+0.1.1 release published five archives.
 
 ## 2. Target matrix
 
 | Target triple | Runner label | Archive | Binary format |
 | --- | --- | --- | --- |
 | `aarch64-apple-darwin` | `macos-latest` (arm64) | `.tar.gz` | Mach-O arm64 |
-| `x86_64-apple-darwin` | `macos-15-intel` | `.tar.gz` | Mach-O x86_64 |
 | `x86_64-unknown-linux-gnu` | `ubuntu-latest` | `.tar.gz` | ELF x86_64 |
 | `aarch64-unknown-linux-gnu` | `ubuntu-24.04-arm` | `.tar.gz` | ELF aarch64 |
 | `x86_64-pc-windows-msvc` | `windows-latest` | `.zip` | PE x86_64 |
+
+The historical 0.1.1 release additionally published `x86_64-apple-darwin`
+(Mach-O x86_64) from `macos-15-intel`. That Intel macOS target is historical
+evidence only and is rejected by the active packaging registry.
 
 Every target is built natively: no cross-compilation and no emulation. Each
 archive is built, checksummed, extracted into a clean temporary directory, and
 qualified by running the extracted executable as a real MCP server on its own
 runner.
 
-`aarch64-pc-windows-msvc` and the musl targets are **not** produced. They are
-intentionally out of scope, not silently broken.
+`aarch64-pc-windows-msvc`, `x86_64-apple-darwin`, and the musl targets are
+**not** produced under the active policy. They are intentionally out of scope,
+not silently broken.
 
 ## 3. Artifact naming
+
+The historical 0.1.1 release published these five artifacts:
 
 ```text
 cribra-mcp-0.1.1-aarch64-apple-darwin.tar.gz
@@ -64,9 +75,10 @@ cribra-mcp-0.1.1-x86_64-pc-windows-msvc.zip
 SHA256SUMS
 ```
 
-Artifacts carry the Cargo version without a `v`; the git tag keeps its
-`cribra-mcp-v` prefix (`cribra-mcp-v0.1.1`). Each archive extracts to exactly
-one directory:
+Active releases follow the four-target policy and do not include
+`x86_64-apple-darwin`. Artifacts carry the Cargo version without a `v`; the
+git tag keeps its `cribra-mcp-v` prefix (`cribra-mcp-v0.1.1`). Each archive
+extracts to exactly one directory:
 
 ```text
 cribra-mcp-0.1.1-<target>/
@@ -93,9 +105,10 @@ and is not a reproducible-build attestation.
 
 ### Verify before extraction
 
-The release publishes one `SHA256SUMS` manifest covering all five archives.
-Verify only the entry for the archive you downloaded before extracting it;
-checking the whole manifest fails when the other four archives are absent.
+Active releases publish one `SHA256SUMS` manifest covering all four archives;
+the historical 0.1.1 manifest covered its five published archives. Verify only
+the entry for the archive you downloaded before extracting it; checking the
+whole manifest fails when the other archives are absent.
 
 ```sh
 archive=cribra-mcp-0.1.1-<target>.tar.gz
@@ -147,12 +160,10 @@ on Ubuntu 24.04 ARM64 (`ubuntu-24.04-arm`). Older distributions that satisfy
 the symbol floor are expected to load but were not runtime-qualified. No musl
 or bundled libc build is published.
 
-The macOS artifacts are **not notarized**. Their signatures differ:
-
-- the `aarch64-apple-darwin` executable is **ad-hoc signed** (`codesign -dv`
-  reports `Signature=adhoc`);
-- the `x86_64-apple-darwin` executable is **unsigned** and has no ad-hoc
-  signature.
+The macOS artifact is **not notarized**. The active `aarch64-apple-darwin`
+executable is **ad-hoc signed** (`codesign -dv` reports `Signature=adhoc`). The
+historical 0.1.1 `x86_64-apple-darwin` executable was unsigned and is no
+longer produced.
 
 Gatekeeper may therefore refuse to launch a browser-downloaded copy. There is
 no Developer ID signature or notarization ticket, and the release provides no
@@ -536,7 +547,7 @@ Provenance is enforced end to end:
 - build jobs upload only the archive, never a per-target `SHA256SUMS`;
 - each `build` job qualifies its single archive with `--expected-version <v>`,
   which validates the supplied archives only and does not imply completeness;
-- `assemble` rejects a pre-existing manifest, requires exactly five archives,
+- `assemble` rejects a pre-existing manifest, requires exactly four archives,
   generates the single `SHA256SUMS`, and then `--require-all
   --expected-version <v>` rejects any missing, extra, duplicate, or
   wrong-version archive;
@@ -546,6 +557,10 @@ Provenance is enforced end to end:
   ever replaced.
 
 ## 10. Qualification evidence
+
+This section preserves the historical qualification evidence recorded for the
+0.1.1 five-archive release, including the now-unsupported
+`x86_64-apple-darwin` target. The active workflow matrix has four targets.
 
 Executed locally on `feat/mcp-m4` (macOS arm64):
 
@@ -567,7 +582,8 @@ Executed locally on `feat/mcp-m4` (macOS arm64):
   OpenCode `2.3.2` host-mediated discovery and an 11-case tool matrix; Copilot
   documented feasibility and design. The consolidated record is
   [`DEVELOPER_EXPERIENCE.md`](DEVELOPER_EXPERIENCE.md). Only macOS ARM64 was
-  re-executed in DX; the other four targets remain inspection-only there.
+  re-executed in DX; the other four targets of the historical five-archive
+  release remain inspection-only there.
 - `actionlint` clean on both new workflows.
 - Adversarial mutation: making the bounded writer join the helper thread on
   timeout causes `threaded_writer_deadline_fires_while_write_is_still_blocked`
@@ -578,11 +594,12 @@ Executed locally on `feat/mcp-m4` (macOS arm64):
   a corrupted `SHA256SUMS` are each rejected.
 - Distribution-policy tests (`just mcp-smoke-tests`): a single archive passes
   with `--expected-version`, a mismatched version fails, a missing target fails
-  only with `--require-all`, and a complete five-target set passes.
+  only with `--require-all`, and a complete active four-target set passes. At
+  the time of the historical 0.1.1 run this was a five-target set.
 - Cross-target compile checks that do not require execution:
-  - `x86_64-apple-darwin` release binary built, packaged, and structurally
-    verified (Mach-O x86_64, SHA-256 recorded); all test binaries compile for
-    that target;
+  - the historical `x86_64-apple-darwin` release binary was built, packaged,
+    and structurally verified (Mach-O x86_64, SHA-256 recorded); all test
+    binaries compiled for that target before macOS Intel support was removed;
   - the `cfg(not(unix))` path typechecks for `wasm32-wasip2`;
   - Linux cross-compilation stops in `blake3`'s C build because no
     `aarch64-linux-gnu-gcc` cross toolchain is installed, before reaching MCP
@@ -593,9 +610,11 @@ Executed in CI on every run of `.github/workflows/mcp.yml`:
 - gate job on Linux: fmt, clippy, all tests, conformance matrix, package and
   packaged smoke;
 - MSRV job on Rust 1.97.0;
-- five-target packaged matrix, each running the full MCP test suite natively
-  (including the Windows bounded-writer and BrokenPipe tests), then building,
-  packaging, extracting, and smoke-testing the extracted archive.
+- packaged matrix, each running the full MCP test suite natively (including
+  the Windows bounded-writer and BrokenPipe tests), then building, packaging,
+  extracting, and smoke-testing the extracted archive. The historical 0.1.1
+  matrix had five targets including `x86_64-apple-darwin`; the active matrix
+  has four targets.
 
 The release workflow (`.github/workflows/mcp-release.yml`) repeats the full
 test suite, version assertion, and packaged smoke on every native runner before
@@ -615,9 +634,10 @@ Not executed locally, and therefore not claimed as verified here:
   discard them. This is reasoned from the standard library source and proven at
   process level on the shared code path, but not executed on Windows in this
   local environment.
-- `x86_64-apple-darwin` and both Linux targets on their native runners. The
-  x86_64 binary and its test binaries build locally, but Rosetta is not
-  installed on this host, so it is not executed here.
+- the historical `x86_64-apple-darwin` target and both Linux targets on their
+  native runners. The historical x86_64 binary and its test binaries built
+  locally, but Rosetta is not installed on this host, so it was not executed
+  here. That historical macOS Intel target is no longer supported.
 - Claude Desktop and the ChatGPT/Codex desktop app UI. Their configuration
   formats were verified from official documentation and the shipped CLI, but
   the GUI was not driven headlessly. Codex Desktop is therefore **PENDING** in
@@ -633,7 +653,7 @@ for 0.1.1.
 | Item | Current state | Deferred because |
 | --- | --- | --- |
 | Build provenance and attestations | `SHA256SUMS` only | Needs a signed provenance/attestation design; `SHA256SUMS` remains integrity, not authenticity |
-| macOS Developer ID signing and notarization | ARM64 ad-hoc signed; x86_64 unsigned; neither notarized | Needs Apple Developer identity and a notarization pipeline |
+| macOS Developer ID signing and notarization | ARM64 ad-hoc signed; not notarized (the historical 0.1.1 x86_64 artifact was unsigned) | Needs Apple Developer identity and a notarization pipeline |
 | Windows code signing | PE unsigned | Needs a Windows signing identity and timestamping |
 | Stripping and size optimization | Not a distribution-size policy | Needs a measured size/startup trade-off and build-profile change |
 | Package-manager installation | Manual archives only | Needs channel ownership, update policy, and provenance |
@@ -646,7 +666,7 @@ for 0.1.1.
 | Server exits immediately | Host sent an unsupported argument | Run `cribra-mcp --help`; serve mode takes no arguments |
 | Exit code `2` | Unrecognized CLI argument | Remove extra arguments from the host config |
 | Exit code `3` | Sustained stdout backpressure | The host stopped reading stdout; restart the host/session |
-| macOS "cannot be opened" | The artifact is not notarized; ARM64 is ad-hoc signed and x86_64 is unsigned | Verify the SHA-256 digest; there is no Gatekeeper bypass in this release. Use a signed/notarized build if policy requires it |
+| macOS "cannot be opened" | The ARM64 artifact is not notarized; it is ad-hoc signed | Verify the SHA-256 digest; there is no Gatekeeper bypass in this release. Use a signed/notarized build if policy requires it |
 | Windows SmartScreen warning | The PE executable is unsigned | Verify the SHA-256 digest; there is no SmartScreen bypass in this release. Use a signed build if policy requires it |
 | `--version` works in a terminal but not in the host | `PATH` differs for GUI processes | Use an absolute path |
 | Checksum mismatch | Corrupted or partial download | Re-download the archive and re-verify |

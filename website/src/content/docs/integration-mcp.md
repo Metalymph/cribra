@@ -22,7 +22,7 @@ presentation, networking and destination policy.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Published version | `cribra-mcp` 0.1.1 — [release `cribra-mcp-v0.1.1`](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1)                                                                                                                                             |
 | M3 conformance    | **PARTIAL PASS** — the 147-row conformance matrix has 10 of 10 applicable rows passing, but the official runner is HTTP-only and executed 0 rows; separately, 10 of 10 independent SDK qualification scenarios pass (5 TypeScript, 5 Python). Nothing is certified |
-| M4 distribution   | **PASS** — five native archives and one `SHA256SUMS` manifest, packaged and smoke-qualified on their own native runners                                                                                                                                            |
+| M4 distribution   | **PASS** — historical 0.1.1 published five native archives and one `SHA256SUMS` manifest, packaged and smoke-qualified on their own native runners; active support policy is four targets                                                                                                                                            |
 | Developer experience | **PARTIAL PASS** — macOS ARM64 clean-room execution passed; Codex CLI and OpenCode host-mediated integration passed; model-driven host runs and Copilot runtime remain unqualified |
 | Transport         | Local stdio only                                                                                                                                                                                                                                                   |
 
@@ -49,25 +49,29 @@ and the
 [developer-experience record](https://github.com/Metalymph/cribra/blob/main/crates/cribra-mcp/DEVELOPER_EXPERIENCE.md).
 The overall DX verdict is **PARTIAL PASS**. Only the macOS ARM64 public
 artifact was re-executed from a clean-room extraction; the other four targets
-were inspected statically in DX.1. Codex CLI and OpenCode evidence is
-host-mediated, not model-driven. Copilot is documented feasibility and design
-only.
+of the historical five-archive 0.1.1 release were inspected statically in DX.1.
+Codex CLI and OpenCode evidence is host-mediated, not model-driven. Copilot is
+documented feasibility and design only.
 
 ## Qualified targets
 
-Five qualified native targets are published. Every archive is built natively — no cross-compilation and no emulation. Each is
-checksummed, extracted into a clean temporary directory, and qualified by running
-the extracted executable as a real MCP server on its own runner.
+Four qualified native targets are actively supported. Every archive is built
+natively — no cross-compilation and no emulation. Each is checksummed, extracted
+into a clean temporary directory, and qualified by running the extracted
+executable as a real MCP server on its own runner.
 
 | Target triple               | Archive   | Binary format |
 | --------------------------- | --------- | ------------- |
 | `aarch64-apple-darwin`      | `.tar.gz` | Mach-O arm64  |
-| `x86_64-apple-darwin`       | `.tar.gz` | Mach-O x86_64 |
 | `x86_64-unknown-linux-gnu`  | `.tar.gz` | ELF x86_64    |
 | `aarch64-unknown-linux-gnu` | `.tar.gz` | ELF aarch64   |
 | `x86_64-pc-windows-msvc`    | `.zip`    | PE x86_64     |
 
-`aarch64-pc-windows-msvc` and musl targets are intentionally not produced.
+The historical 0.1.1 release also published an `x86_64-apple-darwin` archive.
+macOS Intel is unsupported under the active policy and that target is no longer
+built or released. `aarch64-pc-windows-msvc`, `x86_64-apple-darwin` and musl
+targets are intentionally not produced.
+
 Both published Linux binaries reference GLIBC symbols up to `GLIBC_2.34`
 (measured with `readelf --version-info` on the published archives), so a host
 must provide glibc 2.34 or newer. That is a binary symbol requirement, not a
@@ -76,18 +80,18 @@ GitHub's Ubuntu 26.04 image and the aarch64 archive on Ubuntu 24.04 ARM64.
 Older distributions that satisfy the symbol floor are expected to load but were
 not runtime-qualified.
 
-The macOS artifacts are not notarized and their signatures differ: the
-`aarch64-apple-darwin` executable is **ad-hoc signed** (`codesign -dv` reports
-`Signature=adhoc`), while the `x86_64-apple-darwin` executable is **unsigned**.
-The Windows executable is unsigned. Gatekeeper or SmartScreen may therefore
-refuse a browser-downloaded copy. This release provides no quarantine-removal
-command and no Gatekeeper or SmartScreen bypass; verify the SHA-256 digest and
-do not install the artifact if your policy requires a signed or notarized
-binary.
+The active macOS artifact is not notarized: the `aarch64-apple-darwin`
+executable is **ad-hoc signed** (`codesign -dv` reports `Signature=adhoc`). The
+historical 0.1.1 `x86_64-apple-darwin` executable was unsigned and is no longer
+produced. The Windows executable is unsigned. Gatekeeper or SmartScreen may
+therefore refuse a browser-downloaded copy. This release provides no
+quarantine-removal command and no Gatekeeper or SmartScreen bypass; verify the
+SHA-256 digest and do not install the artifact if your policy requires a signed
+or notarized binary.
 
-M4 ran each archive on its own native CI runner. DX.1's independent
-consumer-side re-check re-executed only the macOS ARM64 artifact and inspected
-the other four; it does not extend runtime qualification to them.
+M4 ran each historical 0.1.1 archive on its own native CI runner. DX.1's
+independent consumer-side re-check re-executed only the macOS ARM64 artifact and
+inspected the other four; it does not extend runtime qualification to them.
 
 ## Download and verify
 
@@ -103,9 +107,10 @@ curl -LO "${base}/cribra-mcp-${version}-${target}.tar.gz"
 curl -LO "${base}/SHA256SUMS"
 ```
 
-Verify before extracting. The shared manifest covers all five archives, but you
-downloaded only one: verify only that archive's entry. Checking the whole
-manifest fails when the other four archives are absent.
+Verify before extracting. The shared manifest covers every archive published in
+the release (five in the historical 0.1.1 release, four under the active
+support policy), but you downloaded only one: verify only that archive's entry.
+Checking the whole manifest fails when the other archives are absent.
 
 ```sh
 archive=cribra-mcp-0.1.1-<target>.tar.gz
@@ -469,9 +474,9 @@ just mcp-package-smoke
 
 `just mcp-package-smoke` uses the same per-target invocation as the release
 workflow, `--dir target/mcp-dist --expected-version "$version"`, and runs the
-extracted archive as a real MCP server. The release workflow additionally
-requires exactly five archives with `--require-all` and verifies the single
-`SHA256SUMS` manifest before staging.
+extracted archive as a real MCP server. The active release workflow
+additionally requires exactly four archives with `--require-all` and verifies
+the single `SHA256SUMS` manifest before staging.
 
 The M3 record documents the 147-row canonical matrix with 10 applicable passes,
 the official-runner limitation, adversarial transport and privacy tests, and the

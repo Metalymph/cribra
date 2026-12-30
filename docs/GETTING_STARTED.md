@@ -107,10 +107,12 @@ integration, not a language binding: it speaks MCP over local stdio and exposes
 `cribra_scan` and `cribra_transform` to hosts such as Claude Desktop, Claude
 Code and Codex.
 
-Download one of the five qualified native archives from the
+Download one of the four actively supported native archives from the
 [`cribra-mcp-v0.1.1` release](https://github.com/Metalymph/cribra/releases/tag/cribra-mcp-v0.1.1),
 verify that archive's entry in the shared `SHA256SUMS` manifest, extract it, and
-point the host at the absolute executable path:
+point the host at the absolute executable path. The historical 0.1.1 release
+also includes an `x86_64-apple-darwin` archive; macOS Intel is unsupported and
+that target is no longer built or released:
 
 ```sh
 tar -xzf cribra-mcp-0.1.1-<target>.tar.gz

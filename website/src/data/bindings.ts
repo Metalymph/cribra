@@ -334,10 +334,10 @@ export const toolIntegrations: readonly ToolIntegration[] = [
       label: 'cribra-mcp 0.1.1 release',
       href: `${repository}/releases/tag/cribra-mcp-v0.1.1`,
     },
-    implementation: 'Published · cribra-mcp 0.1.1 · five qualified native targets',
+    implementation: 'Published · cribra-mcp 0.1.1 · four active native targets',
     detail:
       'Native Rust server speaking MCP over local stdio. Exposes exactly two tools, cribra_scan and cribra_transform, backed directly by Cribra Core. Hosts include Claude Desktop, Claude Code and Codex. MCP is a tool integration, not a language binding: it is not a WASM, UniFFI, C ABI, TypeScript or React Native package.',
     limits:
-      'M3 conformance verdict is PARTIAL PASS: 10 of 10 applicable rows pass in the 147-row canonical matrix, the official runner is HTTP-only and executed zero rows, and a separate 10 SDK qualification scenarios pass (5 TypeScript, 5 Python); nothing is certified. M4 distribution is PASS. Stdio only; no HTTP/SSE, OAuth, filesystem discovery, keyed modes, telemetry or persistent storage. Five targets: aarch64/x86_64 Apple, x86_64/aarch64 Linux GNU, x86_64 Windows MSVC.',
+      'M3 conformance verdict is PARTIAL PASS: 10 of 10 applicable rows pass in the 147-row canonical matrix, the official runner is HTTP-only and executed zero rows, and a separate 10 SDK qualification scenarios pass (5 TypeScript, 5 Python); nothing is certified. M4 distribution is PASS. Stdio only; no HTTP/SSE, OAuth, filesystem discovery, keyed modes, telemetry or persistent storage. Active policy supports four targets: aarch64 Apple, x86_64/aarch64 Linux GNU, x86_64 Windows MSVC. The historical 0.1.1 release also published an x86_64 Apple archive; macOS Intel is unsupported and no longer built or released.',
   },
 ] as const;
