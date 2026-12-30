@@ -55,7 +55,10 @@ including nested manifests under otherwise known directories and both sides of
 renames, select full qualification.
 
 This classifier is not wired into workflows and does not change current job
-execution. Run its focused tests with:
+execution. Path-aware workflow activation is held until the required-check
+contract can be migrated safely; see
+[PATH_AWARE_CI_MIGRATION.md](PATH_AWARE_CI_MIGRATION.md). Run its focused tests
+with:
 
 ```sh
 python3 -m unittest discover -s .github/ci -p 'test_*.py'
